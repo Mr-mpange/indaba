@@ -1,0 +1,2 @@
+- Give every navigation destination its own TanStack file route and reuse the existing workspace components; this keeps direct URLs and client navigation consistent.
+- Keep role-preview dashboard data in a browser-safe model and remount dashboard state when roles change; this prevents administrator content and filters carrying into specialist previews. Role previews are not authorization.

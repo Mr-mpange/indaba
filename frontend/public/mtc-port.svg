@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-label="Cargo ships and cranes at a port">
+  <defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#b9d9e8"/><stop offset="1" stop-color="#f1d6b4"/></linearGradient><linearGradient id="sea" x2="0" y2="1"><stop stop-color="#247b8e"/><stop offset="1" stop-color="#123b55"/></linearGradient></defs>
+  <rect width="1600" height="560" fill="url(#sky)"/><rect y="560" width="1600" height="340" fill="url(#sea)"/>
+  <circle cx="1270" cy="170" r="78" fill="#f4c879" opacity=".85"/>
+  <path d="M0 545h1600v45H0z" fill="#243b48"/>
+  <g fill="#d56a43"><path d="M250 545V180h35v365m-72-320h110v18H213zm75 18 160 190-15 13-160-190zM450 430v115h-23V430z"/><path d="M700 545V115h39v430m-82-385h125v20H657zm87 20 190 210-17 16-190-210zM965 425v120h-26V425z"/><path d="M1240 545V220h34v325m-65-280h100v18h-100zm59 18 120 145-15 13-120-145zM1432 410v135h-24V410z"/></g>
+  <path d="M80 680h700l-80 100H160z" fill="#172b3b"/><path d="M145 640h530v40H145z" fill="#e6a340"/><g fill="#316c8a"><path d="M190 560h100v80H190z"/><path d="M300 560h100v80H300z"/><path d="M410 560h100v80H410z"/><path d="M520 560h100v80H520z"/></g>
+  <path d="M90 813h650M850 650h600" stroke="#c7e2df" stroke-width="7" opacity=".7"/>
+</svg>

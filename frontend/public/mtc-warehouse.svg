@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" role="img" aria-label="Modern logistics warehouse">
+  <defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#dce9ed"/><stop offset="1" stop-color="#94b5bd"/></linearGradient></defs>
+  <rect width="1200" height="800" fill="url(#bg)"/><path d="M90 330 600 95l510 235v380H90z" fill="#e9e5d8"/><path d="M90 330 600 95l510 235H90z" fill="#284b59"/><path d="M150 356h900v354H150z" fill="#d6d6c9"/>
+  <path d="M210 400h340v310H210z" fill="#315c68"/><path d="M600 400h360v310H600z" fill="#446e76"/><path d="M238 430h285v14H238zm0 62h285v14H238zm0 62h285v14H238zm0 62h285v14H238z" fill="#dca34b"/><path d="M627 430h306v14H627zm0 62h306v14H627zm0 62h306v14H627zm0 62h306v14H627z" fill="#dca34b"/>
+  <g fill="#d48d48"><rect x="255" y="448" width="80" height="40"/><rect x="350" y="448" width="80" height="40"/><rect x="445" y="448" width="64" height="40"/><rect x="255" y="510" width="80" height="40"/><rect x="350" y="510" width="80" height="40"/><rect x="445" y="510" width="64" height="40"/><rect x="650" y="448" width="80" height="40"/><rect x="745" y="448" width="80" height="40"/><rect x="840" y="448" width="65" height="40"/></g>
+  <path d="M0 710h1200v90H0z" fill="#526a68"/><path d="M80 735h1040" stroke="#e8c66d" stroke-width="8" stroke-dasharray="42 28"/>
+</svg>
