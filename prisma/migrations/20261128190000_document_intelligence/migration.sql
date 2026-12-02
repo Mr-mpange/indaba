@@ -1,0 +1,2 @@
+ALTER TABLE "Document" ADD COLUMN "extractionStatus" TEXT NOT NULL DEFAULT 'PENDING';
+ALTER TABLE "Document" ADD COLUMN "extracted" JSONB;

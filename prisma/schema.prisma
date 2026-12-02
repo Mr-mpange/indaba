@@ -1,0 +1,1795 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  INVITED
+  DISABLED
+}
+
+enum OrgStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum SourcingStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  AWAITING_INFORMATION
+  SOURCING_IN_PROGRESS
+  QUOTATIONS_AVAILABLE
+  AWAITING_CUSTOMER_APPROVAL
+  APPROVED
+  PROCUREMENT_IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum ReceiptStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum ReceiptReviewState {
+  UPLOADED
+  PROCESSING
+  EXTRACTION_FAILED
+  AWAITING_TRANSACTION_RECORDS
+  POTENTIAL_DUPLICATE
+  POSSIBLE_MANIPULATION
+  TRANSACTION_MISMATCH
+  AWAITING_MANUAL_REVIEW
+  APPROVED
+  REJECTED
+}
+
+enum RiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum TransactionStatus {
+  UNMATCHED
+  MATCHED
+  PARTIALLY_ALLOCATED
+  OVERPAID
+  REVERSED
+}
+
+enum DocumentStatus {
+  UPLOADED
+  PROCESSING
+  READY
+  FAILED
+  QUARANTINED
+}
+
+enum AiProviderStatus {
+  NOT_CONFIGURED
+  CONFIGURED
+  CONNECTED
+  DEGRADED
+  DISCONNECTED
+  FAILED
+}
+
+model User {
+  id                      String                     @id @default(uuid()) @db.Uuid
+  email                   String                     @unique
+  passwordHash            String
+  name                    String
+  phone                   String?
+  status                  UserStatus                 @default(INVITED)
+  platformAdmin           Boolean                    @default(false)
+  emailVerifiedAt         DateTime?
+  mfaEnabled              Boolean                    @default(false)
+  mfaSecretEncrypted      String?
+  mfaRecoveryCodesEncrypted String?
+  createdAt               DateTime                   @default(now())
+  updatedAt               DateTime                   @updatedAt
+  memberships             Membership[]
+  sessions                Session[]
+  passwordResetTokens     PasswordResetToken[]
+  auditEvents             AuditEvent[]               @relation("ActorAudit")
+  sourcingRequests        SourcingRequest[]          @relation("Requester")
+  approvedReceipts        PaymentReceipt[]           @relation("ReceiptReviewer")
+  submittedReceipts       PaymentReceipt[]           @relation("ReceiptSubmitter")
+  notifications           Notification[]
+  notificationPreferences NotificationPreference[]
+  conversations           Conversation[]             @relation("ConversationCreator")
+  conversationMemberships ConversationMember[]
+  messages                Message[]
+  messageReadReceipts     MessageReadReceipt[]
+  aiUsage                 AiUsageRecord[]
+  accountingAccounts      Account[]
+  journalEntries          JournalEntry[]             @relation("JournalEntryCreator")
+  processingJobs          ProcessingJob[]
+  productRequirements     ProductRequirement[]
+  warehouseBookings       WarehouseBooking[]
+  warehouseEnquiries      WarehouseEnquiry[]
+  documentVersions        DocumentVersion[]
+  subscriptions           OrganisationSubscription[]
+  billingRecords          BillingRecord[]
+  integrations            IntegrationConfig[]
+  securityEvents          SecurityEvent[]
+  supportRequests         SupportRequest[]
+  feedback                Feedback[]
+  documentAccessGrants    DocumentAccessGrant[]
+  createdFinancialAdjustments FinancialAdjustment[] @relation("FinancialAdjustmentCreator")
+  approvedFinancialAdjustments FinancialAdjustment[] @relation("FinancialAdjustmentApprover")
+  invoicePayments          InvoicePaymentAllocation[]
+  supportRequestHistories   SupportRequestHistory[]
+}
+
+model Organisation {
+  id                        String                     @id @default(uuid()) @db.Uuid
+  name                      String
+  slug                      String                     @unique
+  status                    OrgStatus                  @default(ACTIVE)
+  timezone                  String                     @default("Africa/Dar_es_Salaam")
+  defaultCurrency           String                     @default("TZS")
+  createdAt                 DateTime                   @default(now())
+  updatedAt                 DateTime                   @updatedAt
+  memberships               Membership[]
+  sourcingRequests          SourcingRequest[]
+  suppliers                 Supplier[]
+  supplierLocations         SupplierLocation[]
+  products                  Product[]
+  transactions              TrustedTransaction[]
+  paymentReceipts           PaymentReceipt[]
+  documents                 Document[]
+  auditEvents               AuditEvent[]
+  outboxEvents              OutboxEvent[]
+  roles                     Role[]
+  aiProviders               AiProviderConfig[]
+  aiFeatureAssignments      AiFeatureAssignment[]
+  customers                 Customer[]
+  warehouses                Warehouse[]
+  shipments                 Shipment[]
+  freightQuotations         ShipmentFreightQuotation[]
+  purchaseOrders            PurchaseOrder[]
+  exchangeRequests          ExchangeRequest[]
+  supplierPayments          SupplierPaymentRequest[]
+  conversations             Conversation[]
+  notifications             Notification[]
+  notificationPreferences   NotificationPreference[]
+  invoices                  Invoice[]
+  aiUsage                   AiUsageRecord[]
+  accountingAccounts        Account[]
+  accountingPeriods         AccountingPeriod[]
+  journalEntries            JournalEntry[]
+  exchangeRates             ExchangeRate[]
+  exchangeSettlements       ExchangeSettlement[]
+  processingJobs            ProcessingJob[]
+  productRequirements       ProductRequirement[]
+  warehouseBookings         WarehouseBooking[]
+  warehouseEnquiries        WarehouseEnquiry[]
+  organisationSubscriptions OrganisationSubscription[]
+  billingRecords            BillingRecord[]
+  integrationConfigs        IntegrationConfig[]
+  expenses                  Expense[]
+  settings                  OrganisationSetting[]
+  securityEvents            SecurityEvent[]
+  supportRequests           SupportRequest[]
+  feedback                  Feedback[]
+  reportExports             ReportExport[]
+  approvalPolicies          ApprovalPolicy[]
+  financialAdjustments      FinancialAdjustment[]
+  invoicePayments           InvoicePaymentAllocation[]
+}
+
+model OrganisationSetting {
+  id             String       @id @default(uuid()) @db.Uuid
+  organisationId String       @db.Uuid
+  key            String
+  value          Json
+  updatedById    String?      @db.Uuid
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+
+  @@unique([organisationId, key])
+}
+
+model ApprovalPolicy {
+  id             String       @id @default(uuid()) @db.Uuid
+  organisationId String       @db.Uuid
+  workflow       String
+  currency       String
+  thresholdMinor BigInt
+  permission     String
+  active         Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+
+  @@unique([organisationId, workflow, currency, thresholdMinor])
+  @@index([organisationId, workflow, currency, active])
+}
+
+model SecurityEvent {
+  id             String        @id @default(uuid()) @db.Uuid
+  organisationId String?       @db.Uuid
+  actorId        String?       @db.Uuid
+  eventType      String
+  severity       String        @default("INFO")
+  metadata       Json?
+  createdAt      DateTime      @default(now())
+  organisation   Organisation? @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  actor          User?         @relation(fields: [actorId], references: [id])
+
+  @@index([organisationId, severity, createdAt])
+}
+
+model SupportRequest {
+  id             String       @id @default(uuid()) @db.Uuid
+  organisationId String       @db.Uuid
+  requesterId    String       @db.Uuid
+  subject        String
+  description    String
+  priority       String       @default("NORMAL")
+  status         String       @default("OPEN")
+  resolutionNote String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  requester      User         @relation(fields: [requesterId], references: [id])
+  history        SupportRequestHistory[]
+
+  @@index([organisationId, status, createdAt])
+}
+
+model SupportRequestHistory {
+  id              String         @id @default(uuid()) @db.Uuid
+  supportRequestId String        @db.Uuid
+  actorId         String?        @db.Uuid
+  fromStatus      String?
+  toStatus        String
+  note            String?
+  createdAt       DateTime       @default(now())
+  supportRequest  SupportRequest @relation(fields: [supportRequestId], references: [id], onDelete: Cascade)
+  actor           User?          @relation(fields: [actorId], references: [id])
+
+  @@index([supportRequestId, createdAt])
+}
+
+model Feedback {
+  id             String       @id @default(uuid()) @db.Uuid
+  organisationId String       @db.Uuid
+  userId         String       @db.Uuid
+  rating         Int?
+  comment        String
+  createdAt      DateTime     @default(now())
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id])
+
+  @@index([organisationId, createdAt])
+}
+
+model AiProviderConfig {
+  id                 String                @id @default(uuid()) @db.Uuid
+  organisationId     String                @db.Uuid
+  name               String
+  providerType       String
+  baseUrl            String
+  apiKeyEncrypted    String?
+  model              String?
+  capabilities       Json?
+  status             AiProviderStatus      @default(CONFIGURED)
+  lastCheckedAt      DateTime?
+  lastError          String?
+  lastInferenceAt    DateTime?
+  lastInferenceError String?
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+  organisation       Organisation          @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  featureAssignments AiFeatureAssignment[]
+
+  @@unique([organisationId, name])
+  @@index([organisationId, status])
+}
+
+model AiFeatureAssignment {
+  id             String           @id @default(uuid()) @db.Uuid
+  organisationId String           @db.Uuid
+  providerId     String           @db.Uuid
+  feature        String
+  model          String
+  enabled        Boolean          @default(true)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  organisation   Organisation     @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  provider       AiProviderConfig @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@unique([organisationId, feature])
+  @@index([organisationId, providerId, enabled])
+}
+
+model SubscriptionPlan {
+  id                String                     @id @default(uuid()) @db.Uuid
+  code              String                     @unique
+  name              String
+  currency          String
+  monthlyPriceMinor BigInt
+  features          Json
+  quotas            Json
+  active            Boolean                    @default(true)
+  createdAt         DateTime                   @default(now())
+  updatedAt         DateTime                   @updatedAt
+  subscriptions     OrganisationSubscription[]
+}
+
+model OrganisationSubscription {
+  id                 String           @id @default(uuid()) @db.Uuid
+  organisationId     String           @db.Uuid
+  planId             String           @db.Uuid
+  status             String           @default("TRIALING")
+  currentPeriodStart DateTime
+  currentPeriodEnd   DateTime
+  trialEndsAt        DateTime?
+  cancelledAt        DateTime?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+  organisation       Organisation     @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  plan               SubscriptionPlan @relation(fields: [planId], references: [id])
+  billingRecords     BillingRecord[]
+  history            SubscriptionHistory[]
+  user               User?            @relation(fields: [userId], references: [id])
+  userId             String?          @db.Uuid
+
+  @@index([organisationId, status, currentPeriodEnd])
+}
+
+model SubscriptionHistory {
+  id             String                 @id @default(uuid()) @db.Uuid
+  subscriptionId String                 @db.Uuid
+  actorId        String?                @db.Uuid
+  fromPlanId     String?                @db.Uuid
+  toPlanId       String                 @db.Uuid
+  fromStatus     String?
+  toStatus       String
+  note           String?
+  createdAt      DateTime               @default(now())
+  subscription   OrganisationSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@index([subscriptionId, createdAt])
+}
+
+model BillingRecord {
+  id                String                    @id @default(uuid()) @db.Uuid
+  organisationId    String                    @db.Uuid
+  subscriptionId    String?                   @db.Uuid
+  provider          String
+  externalReference String?
+  amountMinor       BigInt
+  currency          String
+  status            String                    @default("PENDING")
+  paidAt            DateTime?
+  failureReason     String?
+  createdAt         DateTime                  @default(now())
+  organisation      Organisation              @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  subscription      OrganisationSubscription? @relation(fields: [subscriptionId], references: [id])
+  user              User?                     @relation(fields: [userId], references: [id])
+  userId            String?                   @db.Uuid
+
+  @@index([organisationId, status, createdAt])
+  @@unique([organisationId, provider, externalReference])
+}
+
+model IntegrationConfig {
+  id                     String               @id @default(uuid()) @db.Uuid
+  organisationId         String               @db.Uuid
+  name                   String
+  integrationType        String
+  baseUrl                String
+  credentialsEncrypted   String?
+  webhookSecretEncrypted String?
+  status                 String               @default("AWAITING_ACTIVATION")
+  lastTestedAt           DateTime?
+  lastError              String?
+  createdAt              DateTime             @default(now())
+  updatedAt              DateTime             @updatedAt
+  organisation           Organisation         @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  syncRuns               IntegrationSyncRun[]
+  user                   User?                @relation(fields: [userId], references: [id])
+  userId                 String?              @db.Uuid
+
+  @@unique([organisationId, name])
+  @@index([organisationId, integrationType, status])
+}
+
+model IntegrationSyncRun {
+  id             String            @id @default(uuid()) @db.Uuid
+  integrationId  String            @db.Uuid
+  direction      String
+  webhookEventId String?
+  status         String            @default("PENDING")
+  recordsSeen    Int               @default(0)
+  recordsApplied Int               @default(0)
+  attempts       Int               @default(0)
+  lastError      String?
+  startedAt      DateTime?
+  completedAt    DateTime?
+  createdAt      DateTime          @default(now())
+  integration    IntegrationConfig @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+
+  @@unique([integrationId, webhookEventId])
+  @@index([integrationId, status, createdAt])
+}
+
+model Membership {
+  id             String       @id @default(uuid()) @db.Uuid
+  userId         String       @db.Uuid
+  organisationId String       @db.Uuid
+  roleId         String       @db.Uuid
+  status         UserStatus   @default(ACTIVE)
+  createdAt      DateTime     @default(now())
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  role           Role         @relation(fields: [roleId], references: [id])
+
+  @@unique([userId, organisationId])
+  @@index([organisationId])
+}
+
+model Role {
+  id             String        @id @default(uuid()) @db.Uuid
+  organisationId String?       @db.Uuid
+  name           String
+  permissions    String[]
+  organisation   Organisation? @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  memberships    Membership[]
+
+  @@index([organisationId, name])
+}
+
+model Session {
+  id             String         @id @default(uuid()) @db.Uuid
+  userId         String         @db.Uuid
+  organisationId String?        @db.Uuid
+  ipAddress      String?
+  userAgent      String?
+  revokedAt      DateTime?
+  createdAt      DateTime       @default(now())
+  lastSeenAt     DateTime       @default(now())
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshTokens  RefreshToken[]
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  sessionId String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+  session   Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, expiresAt])
+}
+
+model PasswordResetToken {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  tokenHash  String   @unique
+  expiresAt  DateTime
+  usedAt     DateTime?
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@index([expiresAt, usedAt])
+}
+
+model SourcingRequest {
+  id             String             @id @default(uuid()) @db.Uuid
+  organisationId String             @db.Uuid
+  requesterId    String             @db.Uuid
+  title          String
+  description    String
+  quantity       Decimal?           @db.Decimal(20, 4)
+  budgetMinor    BigInt?
+  currency       String             @default("TZS")
+  status         SourcingStatus     @default(DRAFT)
+  version        Int                @default(1)
+  submittedAt    DateTime?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  organisation   Organisation       @relation(fields: [organisationId], references: [id])
+  requester      User               @relation("Requester", fields: [requesterId], references: [id])
+  products       Product[]
+  activities     SourcingActivity[]
+  quotations     Quotation[]
+  documents      Document[]
+
+  @@index([organisationId, status, createdAt])
+}
+
+model Product {
+  id                 String                    @id @default(uuid()) @db.Uuid
+  organisationId     String                    @db.Uuid
+  sourcingRequestId  String?                   @db.Uuid
+  name               String
+  category           String?
+  specifications     Json?
+  organisation       Organisation              @relation(fields: [organisationId], references: [id])
+  sourcingRequest    SourcingRequest?          @relation(fields: [sourcingRequestId], references: [id])
+  supplierProducts   SupplierProduct[]
+  requirementMatches ProductRequirementMatch[]
+
+  @@index([organisationId, category])
+}
+
+model ProductRequirement {
+  id                     String                    @id @default(uuid()) @db.Uuid
+  organisationId         String                    @db.Uuid
+  requestedById          String                    @db.Uuid
+  sourceText             String
+  productName            String?
+  category               String?
+  quantity               Decimal?                  @db.Decimal(20, 4)
+  specifications         Json?
+  dimensions             Json?
+  material               String?
+  budgetMinor            BigInt?
+  currency               String?
+  deliveryRequirements   Json?
+  clarificationQuestions Json?
+  extractionStatus       String                    @default("PENDING")
+  createdAt              DateTime                  @default(now())
+  updatedAt              DateTime                  @updatedAt
+  organisation           Organisation              @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  requestedBy            User                      @relation(fields: [requestedById], references: [id])
+  matches                ProductRequirementMatch[]
+
+  @@index([organisationId, extractionStatus, createdAt])
+}
+
+model ProductRequirementMatch {
+  requirementId String             @db.Uuid
+  productId     String             @db.Uuid
+  score         Decimal            @db.Decimal(10, 6)
+  explanation   Json
+  createdAt     DateTime           @default(now())
+  requirement   ProductRequirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+  product       Product            @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([requirementId, productId])
+  @@index([requirementId, score])
+}
+
+model SourcingActivity {
+  id                String          @id @default(uuid()) @db.Uuid
+  sourcingRequestId String          @db.Uuid
+  actorId           String?         @db.Uuid
+  fromStatus        SourcingStatus?
+  toStatus          SourcingStatus
+  note              String?
+  createdAt         DateTime        @default(now())
+  sourcingRequest   SourcingRequest @relation(fields: [sourcingRequestId], references: [id], onDelete: Cascade)
+
+  @@index([sourcingRequestId, createdAt])
+}
+
+model Supplier {
+  id                 String                         @id @default(uuid()) @db.Uuid
+  organisationId     String                         @db.Uuid
+  legalName          String
+  country            String
+  verificationStatus String                         @default("UNVERIFIED")
+  contactEmail       String?
+  createdAt          DateTime                       @default(now())
+  updatedAt          DateTime                       @updatedAt
+  organisation       Organisation                   @relation(fields: [organisationId], references: [id])
+  supplierProducts   SupplierProduct[]
+  quotations         Quotation[]
+  purchaseOrders     PurchaseOrder[]
+  paymentRequests    SupplierPaymentRequest[]
+  history            SupplierHistory[]
+  locations          SupplierLocation[]
+  verificationDocs   SupplierVerificationDocument[]
+  performanceEvents  SupplierPerformanceEvent[]
+  disputes           SupplierDispute[]
+  documents          Document[]
+
+  @@index([organisationId, legalName])
+}
+
+model SupplierHistory {
+  id         String   @id @default(uuid()) @db.Uuid
+  supplierId String   @db.Uuid
+  actorId    String?  @db.Uuid
+  fromStatus String?
+  toStatus   String
+  note       String?
+  createdAt  DateTime @default(now())
+  supplier   Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+
+  @@index([supplierId, createdAt])
+}
+
+model SupplierLocation {
+  id             String        @id @default(uuid()) @db.Uuid
+  supplierId     String        @db.Uuid
+  label          String
+  country        String
+  city           String
+  address        String?
+  latitude       Decimal?      @db.Decimal(10, 7)
+  longitude      Decimal?      @db.Decimal(10, 7)
+  isPrimary      Boolean       @default(false)
+  createdAt      DateTime      @default(now())
+  supplier       Supplier      @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  organisation   Organisation? @relation(fields: [organisationId], references: [id])
+  organisationId String?       @db.Uuid
+
+  @@index([supplierId, country, city])
+}
+
+model SupplierVerificationDocument {
+  id           String    @id @default(uuid()) @db.Uuid
+  supplierId   String    @db.Uuid
+  documentId   String    @db.Uuid
+  documentType String
+  status       String    @default("PENDING")
+  reviewedById String?   @db.Uuid
+  reviewedAt   DateTime?
+  notes        String?
+  createdAt    DateTime  @default(now())
+  supplier     Supplier  @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  document     Document  @relation(fields: [documentId], references: [id])
+
+  @@unique([supplierId, documentId])
+  @@index([supplierId, status])
+}
+
+model SupplierPerformanceEvent {
+  id              String         @id @default(uuid()) @db.Uuid
+  supplierId      String         @db.Uuid
+  purchaseOrderId String?        @db.Uuid
+  eventType       String
+  promisedAt      DateTime?
+  occurredAt      DateTime       @default(now())
+  qualityScore    Decimal?       @db.Decimal(5, 2)
+  notes           String?
+  evidence        Json?
+  supplier        Supplier       @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  purchaseOrder   PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id])
+
+  @@index([supplierId, occurredAt])
+}
+
+model SupplierDispute {
+  id              String         @id @default(uuid()) @db.Uuid
+  supplierId      String         @db.Uuid
+  purchaseOrderId String?        @db.Uuid
+  status          String         @default("OPEN")
+  reason          String
+  amountMinor     BigInt?
+  currency        String?
+  resolution      String?
+  openedById      String         @db.Uuid
+  resolvedById    String?        @db.Uuid
+  openedAt        DateTime       @default(now())
+  resolvedAt      DateTime?
+  supplier        Supplier       @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  purchaseOrder   PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id])
+
+  @@index([supplierId, status, openedAt])
+}
+
+model SupplierProduct {
+  supplierId      String   @db.Uuid
+  productId       String   @db.Uuid
+  unitPriceMinor  BigInt?
+  currency        String?
+  minimumOrderQty Decimal? @db.Decimal(20, 4)
+  supplier        Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  product         Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([supplierId, productId])
+}
+
+model Quotation {
+  id                String             @id @default(uuid()) @db.Uuid
+  sourcingRequestId String             @db.Uuid
+  supplierId        String             @db.Uuid
+  totalMinor        BigInt
+  currency          String
+  validUntil        DateTime?
+  status            String             @default("DRAFT")
+  version           Int                @default(1)
+  history           QuotationHistory[]
+  createdAt         DateTime           @default(now())
+  sourcingRequest   SourcingRequest    @relation(fields: [sourcingRequestId], references: [id], onDelete: Cascade)
+  supplier          Supplier           @relation(fields: [supplierId], references: [id])
+  items             QuotationItem[]
+
+  @@index([sourcingRequestId, status])
+}
+
+model QuotationItem {
+  id             String    @id @default(uuid()) @db.Uuid
+  quotationId    String    @db.Uuid
+  description    String
+  quantity       Decimal   @db.Decimal(20, 4)
+  unitPriceMinor BigInt
+  quotation      Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+}
+
+model Customer {
+  id                 String                  @id @default(uuid()) @db.Uuid
+  organisationId     String                  @db.Uuid
+  name               String
+  email              String?
+  phone              String?
+  businessName       String?
+  status             String                  @default("ACTIVE")
+  profile            Json?
+  verificationStatus String                  @default("UNVERIFIED")
+  segment            String?
+  accountManagerId   String?                 @db.Uuid
+  createdAt          DateTime                @default(now())
+  updatedAt          DateTime                @updatedAt
+  organisation       Organisation            @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  invoices           Invoice[]
+  expenses           Expense[]
+  contacts           CustomerContact[]
+  addresses          CustomerAddress[]
+  activities         CustomerActivity[]
+  serviceRecords     CustomerServiceRecord[]
+  documents          Document[]
+
+  @@unique([organisationId, email])
+  @@index([organisationId, status, name])
+}
+
+model CustomerContact {
+  id         String   @id @default(uuid()) @db.Uuid
+  customerId String   @db.Uuid
+  name       String
+  email      String?
+  phone      String?
+  role       String?
+  isPrimary  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId, isPrimary])
+}
+
+model CustomerAddress {
+  id         String   @id @default(uuid()) @db.Uuid
+  customerId String   @db.Uuid
+  label      String
+  line1      String
+  line2      String?
+  city       String
+  country    String
+  postalCode String?
+  isPrimary  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId, isPrimary])
+}
+
+model CustomerActivity {
+  id         String   @id @default(uuid()) @db.Uuid
+  customerId String   @db.Uuid
+  actorId    String?  @db.Uuid
+  type       String
+  note       String
+  metadata   Json?
+  createdAt  DateTime @default(now())
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId, createdAt])
+}
+
+model CustomerServiceRecord {
+  id          String   @id @default(uuid()) @db.Uuid
+  customerId  String   @db.Uuid
+  serviceType String
+  description String
+  reference   String?
+  metadata    Json?
+  occurredAt  DateTime @default(now())
+  createdAt   DateTime @default(now())
+  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId, occurredAt])
+}
+
+model PurchaseOrder {
+  id                String                     @id @default(uuid()) @db.Uuid
+  organisationId    String                     @db.Uuid
+  supplierId        String?                    @db.Uuid
+  reference         String
+  status            String                     @default("DRAFT")
+  currency          String
+  totalMinor        BigInt
+  items             Json
+  createdAt         DateTime                   @default(now())
+  updatedAt         DateTime                   @updatedAt
+  history           PurchaseOrderHistory[]
+  organisation      Organisation               @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  supplier          Supplier?                  @relation(fields: [supplierId], references: [id])
+  performanceEvents SupplierPerformanceEvent[]
+  disputes          SupplierDispute[]
+
+  @@unique([organisationId, reference])
+  @@index([organisationId, status, createdAt])
+}
+
+model QuotationHistory {
+  id          String    @id @default(uuid()) @db.Uuid
+  quotationId String    @db.Uuid
+  actorId     String?   @db.Uuid
+  fromStatus  String?
+  toStatus    String
+  note        String?
+  snapshot    Json?
+  createdAt   DateTime  @default(now())
+  quotation   Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+
+  @@index([quotationId, createdAt])
+}
+
+model PurchaseOrderHistory {
+  id              String        @id @default(uuid()) @db.Uuid
+  purchaseOrderId String        @db.Uuid
+  actorId         String?       @db.Uuid
+  fromStatus      String?
+  toStatus        String
+  note            String?
+  snapshot        Json?
+  createdAt       DateTime      @default(now())
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+
+  @@index([purchaseOrderId, createdAt])
+}
+
+model Warehouse {
+  id                String                  @id @default(uuid()) @db.Uuid
+  organisationId    String                  @db.Uuid
+  name              String
+  country           String
+  city              String
+  industrialArea    String?
+  latitude          Decimal?                @db.Decimal(10, 7)
+  longitude         Decimal?                @db.Decimal(10, 7)
+  capacitySqm       Decimal?                @db.Decimal(20, 4)
+  availableSqm      Decimal?                @db.Decimal(20, 4)
+  monthlyPriceMinor BigInt?
+  currency          String                  @default("CNY")
+  facilities        Json?
+  status            String                  @default("PENDING")
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+  organisation      Organisation            @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  bookings          WarehouseBooking[]
+  availability      WarehouseAvailability[]
+  enquiries         WarehouseEnquiry[]
+
+  @@index([organisationId, country, city, status])
+}
+
+model WarehouseBooking {
+  id               String                    @id @default(uuid()) @db.Uuid
+  organisationId   String                    @db.Uuid
+  warehouseId      String                    @db.Uuid
+  requestedById    String                    @db.Uuid
+  enquiryId        String?                   @db.Uuid
+  requestedSqm     Decimal                   @db.Decimal(20, 4)
+  startAt          DateTime
+  endAt            DateTime
+  currency         String
+  quotedPriceMinor BigInt?
+  status           String                    @default("REQUESTED")
+  purpose          String?
+  createdAt        DateTime                  @default(now())
+  updatedAt        DateTime                  @updatedAt
+  organisation     Organisation              @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  warehouse        Warehouse                 @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+  requestedBy      User                      @relation(fields: [requestedById], references: [id])
+  enquiry          WarehouseEnquiry?         @relation(fields: [enquiryId], references: [id])
+  history          WarehouseBookingHistory[]
+
+  @@index([organisationId, status, startAt, endAt])
+  @@index([warehouseId, status, startAt, endAt])
+}
+
+model WarehouseAvailability {
+  id          String    @id @default(uuid()) @db.Uuid
+  warehouseId String    @db.Uuid
+  dayOfWeek   Int
+  startTime   String
+  endTime     String
+  active      Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+
+  @@unique([warehouseId, dayOfWeek, startTime, endTime])
+  @@index([warehouseId, active])
+}
+
+model WarehouseEnquiry {
+  id             String             @id @default(uuid()) @db.Uuid
+  organisationId String             @db.Uuid
+  requestedById  String             @db.Uuid
+  country        String?
+  city           String?
+  requestedSqm   Decimal            @db.Decimal(20, 4)
+  startAt        DateTime
+  endAt          DateTime
+  currency       String
+  maxPriceMinor  BigInt?
+  requirements   Json?
+  status         String             @default("OPEN")
+  createdAt      DateTime           @default(now())
+  organisation   Organisation       @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  requestedBy    User               @relation(fields: [requestedById], references: [id])
+  warehouse      Warehouse?         @relation(fields: [warehouseId], references: [id])
+  warehouseId    String?            @db.Uuid
+  bookings       WarehouseBooking[]
+
+  @@index([organisationId, status, startAt, endAt])
+}
+
+model WarehouseBookingHistory {
+  id         String           @id @default(uuid()) @db.Uuid
+  bookingId  String           @db.Uuid
+  actorId    String?          @db.Uuid
+  fromStatus String?
+  toStatus   String
+  note       String?
+  createdAt  DateTime         @default(now())
+  booking    WarehouseBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId, createdAt])
+}
+
+model Shipment {
+  id                   String                        @id @default(uuid()) @db.Uuid
+  organisationId       String                        @db.Uuid
+  reference            String
+  status               String                        @default("PREPARING")
+  origin               String
+  destination          String
+  carrier              String?
+  trackingReference    String?
+  estimatedArrival     DateTime?
+  cargo                Json
+  createdAt            DateTime                      @default(now())
+  updatedAt            DateTime                      @updatedAt
+  organisation         Organisation                  @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  events               ShipmentEvent[]
+  packages             ShipmentPackage[]
+  documents            Document[]
+  customsRecords       ShipmentCustomsRecord[]
+  exceptions           ShipmentException[]
+  deliveryConfirmation ShipmentDeliveryConfirmation?
+  freightQuotations   ShipmentFreightQuotation[]
+
+  @@unique([organisationId, reference])
+  @@index([organisationId, status, updatedAt])
+}
+
+model ShipmentEvent {
+  id         String   @id @default(uuid()) @db.Uuid
+  shipmentId String   @db.Uuid
+  status     String
+  location   String?
+  details    Json?
+  occurredAt DateTime
+  createdAt  DateTime @default(now())
+  shipment   Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+
+  @@index([shipmentId, occurredAt])
+}
+
+model ShipmentPackage {
+  id          String   @id @default(uuid()) @db.Uuid
+  shipmentId  String   @db.Uuid
+  description String
+  quantity    Int      @default(1)
+  lengthCm    Decimal  @db.Decimal(20, 4)
+  widthCm     Decimal  @db.Decimal(20, 4)
+  heightCm    Decimal  @db.Decimal(20, 4)
+  weightGrams Decimal  @db.Decimal(20, 4)
+  createdAt   DateTime @default(now())
+  shipment    Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+
+  @@index([shipmentId, createdAt])
+}
+
+model ShipmentCustomsRecord {
+  id             String    @id @default(uuid()) @db.Uuid
+  shipmentId     String    @db.Uuid
+  declarationRef String
+  status         String    @default("PENDING")
+  details        Json?
+  clearedAt      DateTime?
+  createdAt      DateTime  @default(now())
+  shipment       Shipment  @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+
+  @@index([shipmentId, status, createdAt])
+}
+
+model ShipmentException {
+  id          String    @id @default(uuid()) @db.Uuid
+  shipmentId  String    @db.Uuid
+  code        String
+  description String
+  severity    String    @default("MEDIUM")
+  status      String    @default("OPEN")
+  resolution  String?
+  createdAt   DateTime  @default(now())
+  resolvedAt  DateTime?
+  shipment    Shipment  @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+
+  @@index([shipmentId, status, createdAt])
+}
+
+model ShipmentDeliveryConfirmation {
+  id         String   @id @default(uuid()) @db.Uuid
+  shipmentId String   @unique @db.Uuid
+  receivedBy String
+  signedAt   DateTime
+  evidence   Json?
+  createdAt  DateTime @default(now())
+  shipment   Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+}
+
+model ShipmentFreightQuotation {
+  id             String                              @id @default(uuid()) @db.Uuid
+  organisationId String                              @db.Uuid
+  shipmentId     String                              @db.Uuid
+  requestedById  String                              @db.Uuid
+  carrier        String
+  method         String
+  totalMinor     BigInt
+  currency       String
+  validUntil     DateTime
+  status         String                              @default("QUOTED")
+  terms          Json?
+  acceptedAt     DateTime?
+  createdAt      DateTime                            @default(now())
+  organisation   Organisation                        @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  shipment       Shipment                            @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  history        ShipmentFreightQuotationHistory[]
+
+  @@index([organisationId, shipmentId, status, createdAt])
+}
+
+model ShipmentFreightQuotationHistory {
+  id           String                   @id @default(uuid()) @db.Uuid
+  quotationId  String                   @db.Uuid
+  actorId      String?                  @db.Uuid
+  fromStatus   String?
+  toStatus     String
+  note         String?
+  createdAt    DateTime                 @default(now())
+  quotation    ShipmentFreightQuotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+
+  @@index([quotationId, createdAt])
+}
+
+model SupplierPaymentRequest {
+  id                      String                   @id @default(uuid()) @db.Uuid
+  organisationId          String                   @db.Uuid
+  supplierId              String?                  @db.Uuid
+  amountMinor             BigInt
+  currency                String
+  purpose                 String
+  beneficiary             Json
+  beneficiaryVerifiedAt   DateTime?
+  beneficiaryVerifiedById String?                  @db.Uuid
+  createdById             String?                  @db.Uuid
+  submittedAt             DateTime?
+  submittedById           String?                  @db.Uuid
+  approvedAt              DateTime?
+  approvedById            String?                  @db.Uuid
+  settledAt               DateTime?
+  status                  String                   @default("DRAFT")
+  providerReference       String?
+  idempotencyKey          String?
+  createdAt               DateTime                 @default(now())
+  updatedAt               DateTime                 @updatedAt
+  organisation            Organisation             @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  supplier                Supplier?                @relation(fields: [supplierId], references: [id])
+  history                 SupplierPaymentHistory[]
+
+  @@index([organisationId, status, createdAt])
+  @@unique([organisationId, idempotencyKey])
+  @@unique([organisationId, providerReference])
+}
+
+model ExchangeRequest {
+  id                String                   @id @default(uuid()) @db.Uuid
+  organisationId    String                   @db.Uuid
+  fromCurrency      String
+  toCurrency        String
+  sourceAmountMinor BigInt
+  indicativeRate    Decimal                  @db.Decimal(30, 12)
+  feeMinor          BigInt
+  createdById       String?                  @db.Uuid
+  approvedById      String?                  @db.Uuid
+  status            String                   @default("DRAFT")
+  quoteExpiresAt    DateTime?
+  idempotencyKey    String?
+  settledAt         DateTime?
+  providerReference String?
+  exchangeRateId    String?                  @unique @db.Uuid
+  createdAt         DateTime                 @default(now())
+  organisation      Organisation             @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  history           ExchangeRequestHistory[]
+  exchangeRate      ExchangeRate?            @relation(fields: [exchangeRateId], references: [id])
+  settlement        ExchangeSettlement?
+
+  @@index([organisationId, status, createdAt])
+  @@unique([organisationId, idempotencyKey])
+  @@unique([organisationId, providerReference])
+}
+
+model SupplierPaymentHistory {
+  id         String                 @id @default(uuid()) @db.Uuid
+  requestId  String                 @db.Uuid
+  actorId    String?                @db.Uuid
+  fromStatus String?
+  toStatus   String
+  note       String?
+  createdAt  DateTime               @default(now())
+  request    SupplierPaymentRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([requestId, createdAt])
+}
+
+model ExchangeRequestHistory {
+  id         String          @id @default(uuid()) @db.Uuid
+  requestId  String          @db.Uuid
+  actorId    String?         @db.Uuid
+  fromStatus String?
+  toStatus   String
+  note       String?
+  createdAt  DateTime        @default(now())
+  request    ExchangeRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([requestId, createdAt])
+}
+
+model Invoice {
+  id             String           @id @default(uuid()) @db.Uuid
+  organisationId String           @db.Uuid
+  customerId     String?          @db.Uuid
+  reference      String
+  currency       String
+  subtotalMinor  BigInt
+  taxMinor       BigInt           @default(0)
+  totalMinor     BigInt
+  status         String           @default("DRAFT")
+  dueAt          DateTime?
+  items          Json
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  history        InvoiceHistory[]
+  organisation   Organisation     @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  customer       Customer?        @relation(fields: [customerId], references: [id])
+  payments       InvoicePaymentAllocation[]
+
+  @@unique([organisationId, reference])
+  @@index([organisationId, status, dueAt])
+}
+
+model InvoiceHistory {
+  id         String   @id @default(uuid()) @db.Uuid
+  invoiceId  String   @db.Uuid
+  actorId    String?  @db.Uuid
+  fromStatus String?
+  toStatus   String
+  note       String?
+  snapshot   Json?
+  createdAt  DateTime @default(now())
+  invoice    Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId, createdAt])
+}
+
+model Expense {
+  id                String           @id @default(uuid()) @db.Uuid
+  organisationId    String           @db.Uuid
+  createdById       String           @db.Uuid
+  supplierId        String?          @db.Uuid
+  reference         String
+  category          String
+  description       String
+  amountMinor       BigInt
+  currency          String
+  incurredAt        DateTime
+  status            String           @default("DRAFT")
+  receiptDocumentId String?          @db.Uuid
+  approvedById      String?          @db.Uuid
+  approvedAt        DateTime?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  organisation      Organisation     @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  history           ExpenseHistory[]
+  customer          Customer?        @relation(fields: [customerId], references: [id])
+  customerId        String?          @db.Uuid
+
+  @@unique([organisationId, reference])
+  @@index([organisationId, status, incurredAt])
+}
+
+model ExpenseHistory {
+  id         String   @id @default(uuid()) @db.Uuid
+  expenseId  String   @db.Uuid
+  actorId    String?  @db.Uuid
+  fromStatus String?
+  toStatus   String
+  note       String?
+  createdAt  DateTime @default(now())
+  expense    Expense  @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+
+  @@index([expenseId, createdAt])
+}
+
+model Conversation {
+  id             String               @id @default(uuid()) @db.Uuid
+  organisationId String               @db.Uuid
+  createdById    String               @db.Uuid
+  title          String?
+  intelligenceStatus String @default("PENDING")
+  intelligence   Json?
+  intelligenceUpdatedAt DateTime?
+  createdAt      DateTime             @default(now())
+  organisation   Organisation         @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  createdBy      User                 @relation("ConversationCreator", fields: [createdById], references: [id])
+  messages       Message[]
+  members        ConversationMember[]
+
+  @@index([organisationId, createdAt])
+}
+
+model ConversationMember {
+  id             String       @id @default(uuid()) @db.Uuid
+  conversationId String       @db.Uuid
+  userId         String       @db.Uuid
+  role           String       @default("MEMBER")
+  joinedAt       DateTime     @default(now())
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+  @@index([userId, joinedAt])
+}
+
+model Message {
+  id             String               @id @default(uuid()) @db.Uuid
+  conversationId String               @db.Uuid
+  senderId       String               @db.Uuid
+  role           String               @default("USER")
+  body           String
+  messageType    String               @default("TEXT")
+  attachments    Json?
+  language       String               @default("en")
+  translations   Json?
+  deliveryStatus String               @default("SENT")
+  readAt         DateTime?
+  createdAt      DateTime             @default(now())
+  conversation   Conversation         @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         User                 @relation(fields: [senderId], references: [id])
+  readReceipts   MessageReadReceipt[]
+
+  @@index([conversationId, createdAt])
+}
+
+model MessageReadReceipt {
+  id        String   @id @default(uuid()) @db.Uuid
+  messageId String   @db.Uuid
+  userId    String   @db.Uuid
+  readAt    DateTime @default(now())
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId])
+  @@index([userId, readAt])
+}
+
+model Notification {
+  id               String                        @id @default(uuid()) @db.Uuid
+  organisationId   String                        @db.Uuid
+  userId           String                        @db.Uuid
+  sourceEventId    String?                       @db.Uuid
+  type             String
+  title            String
+  body             String
+  status           String                        @default("PENDING")
+  channel          String                        @default("IN_APP")
+  readAt           DateTime?
+  attempts         Int                           @default(0)
+  nextAttemptAt    DateTime                      @default(now())
+  lastError        String?
+  deliveredAt      DateTime?
+  createdAt        DateTime                      @default(now())
+  organisation     Organisation                  @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  user             User                          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deliveryAttempts NotificationDeliveryAttempt[]
+
+  @@unique([sourceEventId, userId, channel])
+  @@index([organisationId, userId, status, createdAt])
+}
+
+model NotificationDeliveryAttempt {
+  id             String       @id @default(uuid()) @db.Uuid
+  notificationId String       @db.Uuid
+  channel        String
+  status         String
+  providerRef    String?
+  error          String?
+  attemptedAt    DateTime     @default(now())
+  notification   Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@index([notificationId, attemptedAt])
+}
+
+model NotificationPreference {
+  id             String       @id @default(uuid()) @db.Uuid
+  organisationId String       @db.Uuid
+  userId         String       @db.Uuid
+  type           String
+  channel        String
+  enabled        Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organisationId, userId, type, channel])
+  @@index([organisationId, userId, enabled])
+}
+
+model AiUsageRecord {
+  id                 String       @id @default(uuid()) @db.Uuid
+  organisationId     String       @db.Uuid
+  userId             String?      @db.Uuid
+  feature            String
+  provider           String
+  model              String
+  status             String
+  inputTokens        Int?
+  outputTokens       Int?
+  estimatedCostMinor BigInt?
+  providerCostMinor  BigInt?
+  durationMs         Int?
+  error              String?
+  createdAt          DateTime     @default(now())
+  organisation       Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  user               User?        @relation(fields: [userId], references: [id])
+
+  @@index([organisationId, feature, createdAt])
+}
+
+model TrustedTransaction {
+  id                     String              @id @default(uuid()) @db.Uuid
+  organisationId         String              @db.Uuid
+  source                 String
+  externalReference      String
+  amountMinor            BigInt
+  currency               String
+  occurredAt             DateTime
+  senderName             String?
+  recipientName          String?
+  recipientAccountMasked String?
+  status                 TransactionStatus   @default(UNMATCHED)
+  rawMetadata            Json?
+  createdAt              DateTime            @default(now())
+  organisation           Organisation        @relation(fields: [organisationId], references: [id])
+  allocations            ReceiptAllocation[]
+  invoicePayments         InvoicePaymentAllocation[]
+
+  @@unique([organisationId, source, externalReference])
+  @@index([organisationId, amountMinor, currency, occurredAt])
+}
+
+model PaymentReceipt {
+  id                    String                       @id @default(uuid()) @db.Uuid
+  organisationId        String                       @db.Uuid
+  documentId            String                       @unique @db.Uuid
+  status                ReceiptStatus                @default(PENDING)
+  reviewState           ReceiptReviewState           @default(UPLOADED)
+  riskLevel             RiskLevel?
+  fileSha256            String
+  perceptualHash        String?
+  extracted             Json?
+  riskIndicators        Json?
+  reviewerId            String?                      @db.Uuid
+  submittedById         String?                      @db.Uuid
+  reviewedAt            DateTime?
+  reviewNote            String?
+  verificationReference String?                      @unique
+  verificationIssuedAt  DateTime?
+  createdAt             DateTime                     @default(now())
+  updatedAt             DateTime                     @updatedAt
+  organisation          Organisation                 @relation(fields: [organisationId], references: [id])
+  document              Document                     @relation(fields: [documentId], references: [id])
+  reviewer              User?                        @relation("ReceiptReviewer", fields: [reviewerId], references: [id])
+  submittedBy           User?                        @relation("ReceiptSubmitter", fields: [submittedById], references: [id])
+  allocations           ReceiptAllocation[]
+  history               PaymentVerificationHistory[]
+
+  @@unique([organisationId, fileSha256])
+  @@index([organisationId, status, reviewState])
+}
+
+model PaymentVerificationHistory {
+  id              String              @id @default(uuid()) @db.Uuid
+  receiptId       String              @db.Uuid
+  actorId         String?             @db.Uuid
+  fromStatus      ReceiptStatus?
+  toStatus        ReceiptStatus
+  fromReviewState ReceiptReviewState?
+  toReviewState   ReceiptReviewState
+  evidence        Json?
+  createdAt       DateTime            @default(now())
+  receipt         PaymentReceipt      @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+
+  @@index([receiptId, createdAt])
+}
+
+model ReceiptAllocation {
+  id            String             @id @default(uuid()) @db.Uuid
+  receiptId     String             @db.Uuid
+  transactionId String             @db.Uuid
+  amountMinor   BigInt
+  createdAt     DateTime           @default(now())
+  receipt       PaymentReceipt     @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+  transaction   TrustedTransaction @relation(fields: [transactionId], references: [id])
+
+  @@unique([receiptId, transactionId])
+  @@index([transactionId])
+}
+
+model ProcessingJob {
+  id             String        @id @default(uuid()) @db.Uuid
+  organisationId String        @db.Uuid
+  requestedById  String?       @db.Uuid
+  kind           String
+  status         String        @default("PENDING")
+  idempotencyKey String
+  payload        Json
+  attempts       Int           @default(0)
+  maxAttempts    Int           @default(5)
+  availableAt    DateTime      @default(now())
+  startedAt      DateTime?
+  completedAt    DateTime?
+  lastError      String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  organisation   Organisation  @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  requestedBy    User?         @relation(fields: [requestedById], references: [id])
+  reportExport   ReportExport?
+
+  @@unique([organisationId, kind, idempotencyKey])
+  @@index([organisationId, status, availableAt])
+}
+
+model ReportExport {
+  id              String        @id @default(uuid()) @db.Uuid
+  organisationId  String        @db.Uuid
+  requestedById   String        @db.Uuid
+  processingJobId String        @unique @db.Uuid
+  format          String
+  filters         Json
+  status          String        @default("PENDING")
+  content         String?
+  error           String?
+  createdAt       DateTime      @default(now())
+  completedAt     DateTime?
+  organisation    Organisation  @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  processingJob   ProcessingJob @relation(fields: [processingJobId], references: [id])
+
+  @@index([organisationId, status, createdAt])
+}
+
+model Account {
+  id             String        @id @default(uuid()) @db.Uuid
+  organisationId String        @db.Uuid
+  code           String
+  name           String
+  type           String
+  currency       String
+  active         Boolean       @default(true)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  organisation   Organisation  @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  lines          JournalLine[]
+  user           User?         @relation(fields: [userId], references: [id])
+  userId         String?       @db.Uuid
+
+  @@unique([organisationId, code])
+  @@index([organisationId, type, active])
+}
+
+model AccountingPeriod {
+  id             String         @id @default(uuid()) @db.Uuid
+  organisationId String         @db.Uuid
+  startsAt       DateTime
+  endsAt         DateTime
+  status         String         @default("OPEN")
+  closedAt       DateTime?
+  closedById     String?        @db.Uuid
+  organisation   Organisation   @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  entries        JournalEntry[]
+
+  @@unique([organisationId, startsAt, endsAt])
+  @@index([organisationId, status, startsAt])
+}
+
+model JournalEntry {
+  id             String           @id @default(uuid()) @db.Uuid
+  organisationId String           @db.Uuid
+  periodId       String           @db.Uuid
+  createdById    String           @db.Uuid
+  reference      String
+  description    String
+  currency       String
+  status         String           @default("POSTED")
+  reversalOfId   String?          @db.Uuid
+  postedAt       DateTime         @default(now())
+  createdAt      DateTime         @default(now())
+  organisation   Organisation     @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  period         AccountingPeriod @relation(fields: [periodId], references: [id])
+  createdBy      User             @relation("JournalEntryCreator", fields: [createdById], references: [id])
+  lines          JournalLine[]
+  financialAdjustment FinancialAdjustment?
+  invoicePayment     InvoicePaymentAllocation?
+
+  @@unique([organisationId, reference])
+  @@index([organisationId, postedAt, status])
+}
+
+model JournalLine {
+  id             String       @id @default(uuid()) @db.Uuid
+  journalEntryId String       @db.Uuid
+  accountId      String       @db.Uuid
+  debitMinor     BigInt       @default(0)
+  creditMinor    BigInt       @default(0)
+  memo           String?
+  journalEntry   JournalEntry @relation(fields: [journalEntryId], references: [id], onDelete: Cascade)
+  account        Account      @relation(fields: [accountId], references: [id])
+
+  @@index([accountId, journalEntryId])
+}
+
+model ExchangeRate {
+  id             String       @id @default(uuid()) @db.Uuid
+  organisationId String       @db.Uuid
+  fromCurrency   String
+  toCurrency     String
+  rate           Decimal      @db.Decimal(30, 12)
+  source         String
+  observedAt     DateTime
+  expiresAt      DateTime?
+  createdAt      DateTime     @default(now())
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  exchangeRequest ExchangeRequest?
+
+  @@index([organisationId, fromCurrency, toCurrency, observedAt])
+}
+
+model ExchangeSettlement {
+  id                String          @id @default(uuid()) @db.Uuid
+  organisationId    String          @db.Uuid
+  exchangeRequestId String          @unique @db.Uuid
+  providerReference String
+  sourceAmountMinor BigInt
+  targetAmountMinor BigInt
+  feeMinor          BigInt
+  settledRate       Decimal         @db.Decimal(30, 12)
+  settledAt         DateTime
+  createdAt         DateTime        @default(now())
+  organisation      Organisation    @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  exchangeRequest   ExchangeRequest @relation(fields: [exchangeRequestId], references: [id], onDelete: Cascade)
+
+  @@unique([organisationId, providerReference])
+  @@index([organisationId, settledAt])
+}
+
+model Document {
+  id                       String                         @id @default(uuid()) @db.Uuid
+  organisationId           String                         @db.Uuid
+  sourcingRequestId        String?                        @db.Uuid
+  objectKey                String                         @unique
+  originalName             String
+  mimeType                 String
+  byteSize                 BigInt
+  sha256                   String
+  status                   DocumentStatus                 @default(UPLOADED)
+  classification           String?
+  restricted               Boolean                        @default(false)
+  retentionUntil           DateTime?
+  extractionStatus         String                         @default("PENDING")
+  extractionVersionKey     String?
+  extracted                Json?
+  indexContentHash         String?
+  createdAt                DateTime                       @default(now())
+  organisation             Organisation                   @relation(fields: [organisationId], references: [id])
+  customerId               String?                        @db.Uuid
+  customer                 Customer?                      @relation(fields: [customerId], references: [id])
+  supplierId               String?                        @db.Uuid
+  supplier                 Supplier?                      @relation(fields: [supplierId], references: [id])
+  supplierVerificationDocs SupplierVerificationDocument[]
+  shipmentId               String?                        @db.Uuid
+  shipment                 Shipment?                      @relation(fields: [shipmentId], references: [id])
+  sourcingRequest          SourcingRequest?               @relation(fields: [sourcingRequestId], references: [id])
+  receipt                  PaymentReceipt?
+  chunks                   DocumentChunk[]
+  versions                 DocumentVersion[]
+  accessGrants             DocumentAccessGrant[]
+
+  @@unique([organisationId, sha256])
+  @@index([organisationId, status])
+  @@index([customerId, createdAt])
+  @@index([supplierId, createdAt])
+  @@index([shipmentId, createdAt])
+}
+
+model DocumentVersion {
+  id           String   @id @default(uuid()) @db.Uuid
+  documentId   String   @db.Uuid
+  version      Int
+  objectKey    String
+  originalName String
+  mimeType     String
+  byteSize     BigInt
+  sha256       String
+  createdById  String   @db.Uuid
+  createdAt    DateTime @default(now())
+  document     Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  createdBy    User     @relation(fields: [createdById], references: [id])
+
+  @@unique([documentId, version])
+  @@index([documentId, createdAt])
+}
+
+model DocumentAccessGrant {
+  id         String   @id @default(uuid()) @db.Uuid
+  documentId String   @db.Uuid
+  userId     String   @db.Uuid
+  permission String   @default("READ")
+  createdAt  DateTime @default(now())
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, userId])
+  @@index([userId, createdAt])
+}
+
+model DocumentChunk {
+  id              String   @id @default(uuid()) @db.Uuid
+  documentId      String   @db.Uuid
+  chunkIndex      Int
+  content         String
+  contentHash     String
+  metadata        Json?
+  embedding       Json?
+  embeddingModel  String?
+  embeddingStatus String   @default("PENDING")
+  indexedAt       DateTime @default(now())
+  document        Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, chunkIndex])
+  @@index([documentId, indexedAt])
+}
+
+model AuditEvent {
+  id             String        @id @default(uuid()) @db.Uuid
+  organisationId String?       @db.Uuid
+  actorId        String?       @db.Uuid
+  action         String
+  resourceType   String
+  resourceId     String?
+  requestId      String?
+  metadata       Json?
+  createdAt      DateTime      @default(now())
+  organisation   Organisation? @relation(fields: [organisationId], references: [id])
+  actor          User?         @relation("ActorAudit", fields: [actorId], references: [id])
+
+  @@index([organisationId, createdAt])
+  @@index([resourceType, resourceId])
+}
+
+model OutboxEvent {
+  id             String        @id @default(uuid()) @db.Uuid
+  organisationId String?       @db.Uuid
+  eventType      String
+  aggregateType  String
+  aggregateId    String
+  payload        Json
+  occurredAt     DateTime      @default(now())
+  publishedAt    DateTime?
+  attempts       Int           @default(0)
+  lastError      String?
+  nextAttemptAt  DateTime      @default(now())
+  deadLetteredAt DateTime?
+  organisation   Organisation? @relation(fields: [organisationId], references: [id])
+
+  @@index([publishedAt, occurredAt])
+}
+
+model FinancialAdjustment {
+  id                String                         @id @default(uuid()) @db.Uuid
+  organisationId    String                         @db.Uuid
+  createdById       String                         @db.Uuid
+  approvedById      String?                        @db.Uuid
+  journalEntryId    String?                        @unique @db.Uuid
+  reference         String
+  kind              String
+  description       String
+  amountMinor       BigInt
+  currency          String
+  debitAccountCode  String
+  creditAccountCode String
+  status            String                         @default("DRAFT")
+  approvedAt        DateTime?
+  postedAt          DateTime?
+  createdAt         DateTime                       @default(now())
+  updatedAt         DateTime                       @updatedAt
+  organisation      Organisation                   @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  createdBy         User                           @relation("FinancialAdjustmentCreator", fields: [createdById], references: [id])
+  approvedBy        User?                          @relation("FinancialAdjustmentApprover", fields: [approvedById], references: [id])
+  journalEntry      JournalEntry?                  @relation(fields: [journalEntryId], references: [id])
+  history           FinancialAdjustmentHistory[]
+
+  @@unique([organisationId, reference])
+  @@index([organisationId, status, createdAt])
+}
+
+model FinancialAdjustmentHistory {
+  id           String              @id @default(uuid()) @db.Uuid
+  adjustmentId String              @db.Uuid
+  actorId      String?             @db.Uuid
+  fromStatus   String?
+  toStatus     String
+  note         String?
+  snapshot     Json?
+  createdAt    DateTime            @default(now())
+  adjustment   FinancialAdjustment @relation(fields: [adjustmentId], references: [id], onDelete: Cascade)
+
+  @@index([adjustmentId, createdAt])
+}
+
+model InvoicePaymentAllocation {
+  id             String             @id @default(uuid()) @db.Uuid
+  organisationId String             @db.Uuid
+  invoiceId      String             @db.Uuid
+  transactionId  String             @db.Uuid
+  createdById    String             @db.Uuid
+  journalEntryId String?            @unique @db.Uuid
+  amountMinor    BigInt
+  createdAt      DateTime           @default(now())
+  organisation   Organisation       @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  invoice        Invoice            @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  transaction    TrustedTransaction @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+  createdBy      User               @relation(fields: [createdById], references: [id])
+  journalEntry   JournalEntry?      @relation(fields: [journalEntryId], references: [id])
+
+  @@unique([invoiceId, transactionId])
+  @@index([organisationId, invoiceId, createdAt])
+  @@index([organisationId, transactionId])
+}

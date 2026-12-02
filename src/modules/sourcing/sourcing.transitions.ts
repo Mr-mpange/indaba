@@ -1,0 +1,19 @@
+import { SourcingStatus } from '@prisma/client';
+
+export const sourcingTransitions: Record<SourcingStatus, SourcingStatus[]> = {
+  DRAFT: ['SUBMITTED', 'CANCELLED'],
+  SUBMITTED: ['UNDER_REVIEW', 'AWAITING_INFORMATION', 'CANCELLED'],
+  UNDER_REVIEW: ['AWAITING_INFORMATION', 'SOURCING_IN_PROGRESS', 'CANCELLED'],
+  AWAITING_INFORMATION: ['SUBMITTED', 'CANCELLED'],
+  SOURCING_IN_PROGRESS: ['QUOTATIONS_AVAILABLE', 'CANCELLED'],
+  QUOTATIONS_AVAILABLE: ['AWAITING_CUSTOMER_APPROVAL', 'SOURCING_IN_PROGRESS', 'CANCELLED'],
+  AWAITING_CUSTOMER_APPROVAL: ['APPROVED', 'CANCELLED'],
+  APPROVED: ['PROCUREMENT_IN_PROGRESS', 'CANCELLED'],
+  PROCUREMENT_IN_PROGRESS: ['COMPLETED', 'CANCELLED'],
+  COMPLETED: [],
+  CANCELLED: [],
+};
+
+export function canTransition(from: SourcingStatus, to: SourcingStatus): boolean {
+  return sourcingTransitions[from].includes(to);
+}
