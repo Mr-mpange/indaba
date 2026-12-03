@@ -1,5 +1,6 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, Injectable, Module, Param, Post, Query, UseGuards } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
+import { Type } from 'class-transformer';
 import { IsDateString, IsIn, IsInt, IsOptional, IsString, Matches, MaxLength, Min, MinLength } from 'class-validator';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -21,8 +22,8 @@ export class WarehouseAvailabilityDto { @IsString() dayOfWeek!: string; @IsStrin
 export class WarehouseEnquiryDto { @IsOptional() @IsString() country?: string; @IsOptional() @IsString() city?: string; @IsString() requestedSqm!: string; @IsDateString() startAt!: string; @IsDateString() endAt!: string; @IsString() currency!: string; @IsOptional() @IsString() maxPriceMinor?: string; @IsOptional() @IsString() requirements?: string; }
 export class AssignWarehouseEnquiryDto { @IsString() warehouseId!: string; }
 export class BookingStatusDto { @IsString() status!: string; @IsOptional() @IsString() note?: string; }
-export class WarehouseBookingListQueryDto { @IsOptional() @IsIn(bookingStatuses) status?: string; @IsOptional() @IsInt() @Min(1) page = 1; @IsOptional() @IsInt() @Min(1) pageSize = 25; }
-export class WarehouseSearchQueryDto { @IsOptional() @IsString() @MaxLength(120) city?: string; @IsOptional() @IsString() @MaxLength(120) country?: string; @IsOptional() @IsInt() @Min(1) page = 1; @IsOptional() @IsInt() @Min(1) pageSize = 25; }
+export class WarehouseBookingListQueryDto { @IsOptional() @IsIn(bookingStatuses) status?: string; @IsOptional() @Type(() => Number) @IsInt() @Min(1) page = 1; @IsOptional() @Type(() => Number) @IsInt() @Min(1) pageSize = 25; }
+export class WarehouseSearchQueryDto { @IsOptional() @IsString() @MaxLength(120) city?: string; @IsOptional() @IsString() @MaxLength(120) country?: string; @IsOptional() @Type(() => Number) @IsInt() @Min(1) page = 1; @IsOptional() @Type(() => Number) @IsInt() @Min(1) pageSize = 25; }
 function bookingWindow(page = 1, pageSize = 25) { const size = Math.min(100, Math.max(1, pageSize)); const currentPage = Math.max(1, page); return { page: currentPage, pageSize: size, skip: (currentPage - 1) * size, take: size }; }
 export function warehouseCurrency(raw: string) { const value = raw.trim().toUpperCase(); if (!['TZS', 'CNY', 'USD'].includes(value)) throw new BadRequestException('currency must be TZS, CNY or USD'); return value; }
 export function warehousePriceCurrencyMatches(warehouseCurrency: string, requestedCurrency: string) { return warehouseCurrency.trim().toUpperCase() === requestedCurrency.trim().toUpperCase(); }

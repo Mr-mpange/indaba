@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
-import { ApprovalPolicyDto, assertTenantRoleAssignable, AuditEventListQueryDto, CreateMemberDto, MemberListQueryDto, membershipStatusWhere, normalizePolicyCurrency, normalizePolicyPermission, normalizeTenantRolePermissions, parsePolicyThreshold, roleAssignmentWhere, RoleDto, SecurityEventListQueryDto, SupportListQueryDto, supportStatusWhere, supportTransitions, UpdateMemberDto } from './administration.module';
+import { ApprovalPolicyDto, assertTenantRoleAssignable, AuditEventListQueryDto, CreateMemberDto, MemberListQueryDto, membershipStatusWhere, normalizePolicyCurrency, normalizePolicyPermission, normalizeTenantRolePermissions, resolveOrganisationRoleTemplate, parsePolicyThreshold, roleAssignmentWhere, RoleDto, SecurityEventListQueryDto, SupportListQueryDto, supportStatusWhere, supportTransitions, UpdateMemberDto } from './administration.module';
 import { validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
 
@@ -29,6 +29,9 @@ describe('approval policy administration validation', () => {
     expect(normalizeTenantRolePermissions([' payments.view ', 'payments.view', 'payments.approve '])).toEqual(['payments.view', 'payments.approve']);
     expect(() => normalizeTenantRolePermissions(['*'])).toThrow(BadRequestException);
     expect(() => normalizeTenantRolePermissions([])).toThrow(BadRequestException);
+    expect(resolveOrganisationRoleTemplate(' operator ', ['organisation.view', 'notifications.view', 'documents.manage', 'sourcing.view', 'sourcing.create', 'sourcing.manage', 'suppliers.view', 'suppliers.manage', 'procurement.view', 'procurement.manage', 'logistics.view', 'logistics.manage', 'warehouse.view', 'warehouse.enquire', 'warehouse.book', 'payments.view', 'payments.create', 'reports.view', 'crm.view', 'crm.manage']).name).toBe('Operator');
+    expect(() => resolveOrganisationRoleTemplate('Super Admin', ['*'])).toThrow(/provisioned during registration/);
+    expect(() => resolveOrganisationRoleTemplate('Customer', ['*'])).toThrow(BadRequestException);
     const dto = Object.assign(new RoleDto(), { name: 'Payments reviewer', permissions: [] });
     const errors = await validate(dto);
     expect(errors.map(error => error.property)).toContain('permissions');

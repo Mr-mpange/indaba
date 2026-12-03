@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, Get, Injectable, Module, Param, Post, Query, UseGuards } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { IsDateString, IsEnum, IsInt, IsOptional, IsString, Matches, Min, MinLength, MaxLength } from 'class-validator';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { Prisma, TransactionStatus } from '@prisma/client';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -15,7 +15,7 @@ import { parseMinorAmount } from '../../common/finance/minor-amount';
 
 export class ImportTransactionDto { @Transform(({ value }) => typeof value === 'string' ? value.trim() : value) @IsString() @MinLength(1) @MaxLength(100) source!: string; @Transform(({ value }) => typeof value === 'string' ? value.trim() : value) @IsString() @MinLength(1) @MaxLength(200) externalReference!: string; @IsString() amountMinor!: string; @Transform(({ value }) => typeof value === 'string' ? value.trim().toUpperCase() : value) @IsString() @Matches(/^[A-Za-z]{3}$/) currency!: string; @IsDateString() occurredAt!: string; @Transform(({ value }) => typeof value === 'string' ? value.trim() : value) @IsString() @MinLength(1) @MaxLength(200) recipientName!: string; }
 export class AllocateDto { @IsString() receiptId!: string; @IsString() amountMinor!: string; }
-export class ReconciliationListQueryDto { @IsOptional() @IsEnum(TransactionStatus) status?: TransactionStatus; @IsOptional() @IsString() @Matches(/^[A-Za-z]{3}$/) currency?: string; @IsOptional() @IsInt() @Min(1) page = 1; @IsOptional() @IsInt() @Min(1) pageSize = 25; }
+export class ReconciliationListQueryDto { @IsOptional() @IsEnum(TransactionStatus) status?: TransactionStatus; @IsOptional() @IsString() @Matches(/^[A-Za-z]{3}$/) currency?: string; @IsOptional() @Type(() => Number) @IsInt() @Min(1) page = 1; @IsOptional() @Type(() => Number) @IsInt() @Min(1) pageSize = 25; }
 const supportedCurrencies = new Set(['TZS', 'CNY', 'USD']);
 export function assertSupportedCurrency(raw: string) { const currency = raw.trim().toUpperCase(); if (!supportedCurrencies.has(currency)) throw new BadRequestException('currency must be TZS, CNY or USD'); return currency; }
 export function reconciliationCurrencyFilter(raw?: string) { return raw ? assertSupportedCurrency(raw) : undefined; }

@@ -1592,6 +1592,39 @@
         ]
       }
     },
+    "/api/v1/warehouses/{id}/status": {
+      "post": {
+        "operationId": "WarehousesController_status",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WarehouseStatusDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Warehouses"
+        ]
+      }
+    },
     "/api/v1/shipments": {
       "get": {
         "operationId": "ShipmentsController_list",
@@ -3112,6 +3145,18 @@
       }
     },
     "/api/v1/warehouses/enquiries": {
+      "get": {
+        "operationId": "WarehousesController_enquiries",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Warehouses"
+        ]
+      },
       "post": {
         "operationId": "WarehousesController_enquiry",
         "parameters": [],
@@ -3150,6 +3195,39 @@
         ],
         "responses": {
           "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Warehouses"
+        ]
+      }
+    },
+    "/api/v1/warehouses/enquiries/{id}/assign": {
+      "post": {
+        "operationId": "WarehousesController_assign",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignWarehouseEnquiryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
             "description": ""
           }
         },
@@ -3281,6 +3359,840 @@
         },
         "tags": [
           "Worker"
+        ]
+      }
+    },
+    "/api/v1/integrations/whatsapp/webhook": {
+      "get": {
+        "operationId": "WhatsAppWebhookController_verify",
+        "parameters": [
+          {
+            "name": "hub.mode",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "hub.verify_token",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "hub.challenge",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "WhatsAppWebhook"
+        ]
+      },
+      "post": {
+        "operationId": "WhatsAppWebhookController_receive",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "WhatsAppWebhook"
+        ]
+      }
+    },
+    "/api/v1/integrations/whatsapp/payments/webhook/{integrationId}": {
+      "post": {
+        "operationId": "WhatsAppWebhookController_payment",
+        "parameters": [
+          {
+            "name": "integrationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "WhatsAppWebhook"
+        ]
+      }
+    },
+    "/api/v1/whatsapp/configuration": {
+      "post": {
+        "operationId": "WhatsAppAdminController_configure",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WhatsAppConfigDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "WhatsAppAdmin"
+        ]
+      }
+    },
+    "/api/v1/whatsapp/send": {
+      "post": {
+        "operationId": "WhatsAppAdminController_send",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "WhatsAppAdmin"
+        ]
+      }
+    },
+    "/api/v1/whatsapp/deals": {
+      "get": {
+        "operationId": "WhatsAppBusinessController_deals",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "WhatsAppBusiness"
+        ]
+      }
+    },
+    "/api/v1/whatsapp/orders": {
+      "get": {
+        "operationId": "WhatsAppBusinessController_orders",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "WhatsAppBusiness"
+        ]
+      }
+    },
+    "/api/v1/whatsapp/exceptions": {
+      "get": {
+        "operationId": "WhatsAppBusinessController_exceptions",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "WhatsAppBusiness"
+        ]
+      }
+    },
+    "/api/v1/whatsapp/exceptions/{id}/resolve": {
+      "post": {
+        "operationId": "WhatsAppBusinessController_resolveException",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExceptionResolutionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "WhatsAppBusiness"
+        ]
+      }
+    },
+    "/api/v1/whatsapp/activity": {
+      "get": {
+        "operationId": "WhatsAppBusinessController_activity",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "WhatsAppBusiness"
+        ]
+      }
+    },
+    "/api/v1/whatsapp/analytics": {
+      "get": {
+        "operationId": "WhatsAppBusinessController_analytics",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "WhatsAppBusiness"
+        ]
+      }
+    },
+    "/api/v1/finance/invoices": {
+      "get": {
+        "operationId": "InvoiceController_list",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Invoice"
+        ]
+      },
+      "post": {
+        "operationId": "InvoiceController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Invoice"
+        ]
+      }
+    },
+    "/api/v1/finance/invoices/{id}/status": {
+      "post": {
+        "operationId": "InvoiceController_status",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinanceStatusDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Invoice"
+        ]
+      }
+    },
+    "/api/v1/finance/invoices/{id}/settle": {
+      "post": {
+        "operationId": "InvoiceController_settle",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettleInvoiceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Invoice"
+        ]
+      }
+    },
+    "/api/v1/finance/expenses": {
+      "get": {
+        "operationId": "ExpenseController_list",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Expense"
+        ]
+      },
+      "post": {
+        "operationId": "ExpenseController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpenseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Expense"
+        ]
+      }
+    },
+    "/api/v1/finance/expenses/{id}/status": {
+      "post": {
+        "operationId": "ExpenseController_status",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinanceStatusDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Expense"
+        ]
+      }
+    },
+    "/api/v1/finance/adjustments": {
+      "get": {
+        "operationId": "AdjustmentController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Adjustment"
+        ]
+      },
+      "post": {
+        "operationId": "AdjustmentController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinancialAdjustmentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Adjustment"
+        ]
+      }
+    },
+    "/api/v1/finance/adjustments/{id}/status": {
+      "post": {
+        "operationId": "AdjustmentController_status",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdjustmentStatusDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Adjustment"
+        ]
+      }
+    },
+    "/api/v1/finance/adjustments/{id}/post": {
+      "post": {
+        "operationId": "AdjustmentController_post",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Adjustment"
+        ]
+      }
+    },
+    "/api/v1/integrations/snippe/status": {
+      "get": {
+        "operationId": "SnippeIntegrationController_status",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "SnippeIntegration"
+        ]
+      }
+    },
+    "/api/v1/integrations/snippe/configure": {
+      "post": {
+        "operationId": "SnippeIntegrationController_configure",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SnippeConfigureDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "SnippeIntegration"
+        ]
+      }
+    },
+    "/api/v1/integrations/snippe/test": {
+      "post": {
+        "operationId": "SnippeIntegrationController_test",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "SnippeIntegration"
+        ]
+      }
+    },
+    "/api/v1/payments/snippe/availability": {
+      "get": {
+        "operationId": "SnippeCustomerPaymentsController_availability",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "SnippeCustomerPayments"
+        ]
+      }
+    },
+    "/api/v1/payments/snippe/invoices": {
+      "get": {
+        "operationId": "SnippeCustomerPaymentsController_invoices",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "SnippeCustomerPayments"
+        ]
+      }
+    },
+    "/api/v1/payments/snippe/mobile-money": {
+      "post": {
+        "operationId": "SnippeCustomerPaymentsController_mobile",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SnippeMobileDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "SnippeCustomerPayments"
+        ]
+      }
+    },
+    "/api/v1/payments/snippe/checkout": {
+      "post": {
+        "operationId": "SnippeCustomerPaymentsController_checkout",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SnippeCheckoutDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "SnippeCustomerPayments"
+        ]
+      }
+    },
+    "/api/v1/payments/snippe/status/{id}": {
+      "get": {
+        "operationId": "SnippeCustomerPaymentsController_status",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "SnippeCustomerPayments"
+        ]
+      }
+    },
+    "/api/v1/webhooks/snippe/{integrationId}": {
+      "post": {
+        "operationId": "SnippeWebhookController_receive",
+        "parameters": [
+          {
+            "name": "integrationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-webhook-timestamp",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-webhook-signature",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "SnippeWebhook"
         ]
       }
     },
@@ -4343,6 +5255,61 @@
         "tags": [
           "Administration"
         ]
+      },
+      "post": {
+        "operationId": "AdministrationController_createMember",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMemberDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/members/{userId}": {
+      "patch": {
+        "operationId": "AdministrationController_updateMember",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMemberDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Administration"
+        ]
       }
     },
     "/api/v1/admin/members/{userId}/status": {
@@ -4637,335 +5604,6 @@
           "Administration"
         ]
       }
-    },
-    "/api/v1/finance/invoices": {
-      "get": {
-        "operationId": "InvoiceController_list",
-        "parameters": [
-          {
-            "name": "status",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "currency",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer"
-            }
-          },
-          {
-            "name": "pageSize",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "Invoice"
-        ]
-      },
-      "post": {
-        "operationId": "InvoiceController_create",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/InvoiceDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "Invoice"
-        ]
-      }
-    },
-    "/api/v1/finance/invoices/{id}/status": {
-      "post": {
-        "operationId": "InvoiceController_status",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FinanceStatusDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "Invoice"
-        ]
-      }
-    },
-    "/api/v1/finance/invoices/{id}/settle": {
-      "post": {
-        "operationId": "InvoiceController_settle",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SettleInvoiceDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "Invoice"
-        ]
-      }
-    },
-    "/api/v1/finance/expenses": {
-      "get": {
-        "operationId": "ExpenseController_list",
-        "parameters": [
-          {
-            "name": "status",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "currency",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer"
-            }
-          },
-          {
-            "name": "pageSize",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "Expense"
-        ]
-      },
-      "post": {
-        "operationId": "ExpenseController_create",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ExpenseDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "Expense"
-        ]
-      }
-    },
-    "/api/v1/finance/expenses/{id}/status": {
-      "post": {
-        "operationId": "ExpenseController_status",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FinanceStatusDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "Expense"
-        ]
-      }
-    },
-    "/api/v1/finance/adjustments": {
-      "get": {
-        "operationId": "AdjustmentController_list",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "Adjustment"
-        ]
-      },
-      "post": {
-        "operationId": "AdjustmentController_create",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FinancialAdjustmentDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "Adjustment"
-        ]
-      }
-    },
-    "/api/v1/finance/adjustments/{id}/status": {
-      "post": {
-        "operationId": "AdjustmentController_status",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AdjustmentStatusDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "Adjustment"
-        ]
-      }
-    },
-    "/api/v1/finance/adjustments/{id}/post": {
-      "post": {
-        "operationId": "AdjustmentController_post",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "Adjustment"
-        ]
-      }
     }
   },
   "info": {
@@ -5105,6 +5743,10 @@
         "type": "object",
         "properties": {}
       },
+      "WarehouseStatusDto": {
+        "type": "object",
+        "properties": {}
+      },
       "ShipmentDto": {
         "type": "object",
         "properties": {}
@@ -5205,7 +5847,55 @@
         "type": "object",
         "properties": {}
       },
+      "AssignWarehouseEnquiryDto": {
+        "type": "object",
+        "properties": {}
+      },
       "BookingStatusDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "WhatsAppConfigDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "ExceptionResolutionDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "InvoiceDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "FinanceStatusDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "SettleInvoiceDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "ExpenseDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "FinancialAdjustmentDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "AdjustmentStatusDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "SnippeConfigureDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "SnippeMobileDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "SnippeCheckoutDto": {
         "type": "object",
         "properties": {}
       },
@@ -5281,6 +5971,14 @@
         "type": "object",
         "properties": {}
       },
+      "CreateMemberDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "UpdateMemberDto": {
+        "type": "object",
+        "properties": {}
+      },
       "MemberStatusDto": {
         "type": "object",
         "properties": {}
@@ -5306,30 +6004,6 @@
         "properties": {}
       },
       "FeedbackDto": {
-        "type": "object",
-        "properties": {}
-      },
-      "InvoiceDto": {
-        "type": "object",
-        "properties": {}
-      },
-      "FinanceStatusDto": {
-        "type": "object",
-        "properties": {}
-      },
-      "SettleInvoiceDto": {
-        "type": "object",
-        "properties": {}
-      },
-      "ExpenseDto": {
-        "type": "object",
-        "properties": {}
-      },
-      "FinancialAdjustmentDto": {
-        "type": "object",
-        "properties": {}
-      },
-      "AdjustmentStatusDto": {
         "type": "object",
         "properties": {}
       }

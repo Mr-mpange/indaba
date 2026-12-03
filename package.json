@@ -5,7 +5,7 @@
   "scripts": {
     "build": "nest build",
     "start:dev": "nest start --watch",
-    "start:prod": "node dist/main.js",
+    "start:prod": "node dist/src/main.js",
     "test": "jest --runInBand",
     "evaluate:receipts": "node scripts/evaluate-receipts.mjs",
     "prisma:generate": "prisma generate",

@@ -42,6 +42,10 @@ async function main() {
     '/api/v1/integrations': [{ name: 'page', type: 'integer' }, { name: 'pageSize', type: 'integer' }],
     '/api/v1/suppliers/ranking': [{ name: 'productId', type: 'string', required: true }],
     '/api/v1/conversations/{id}/messages/search': [{ name: 'q', type: 'string', required: true }, { name: 'page', type: 'integer' }, { name: 'pageSize', type: 'integer' }],
+    '/api/v1/whatsapp/deals': [{ name: 'status', type: 'string' }, { name: 'page', type: 'integer' }, { name: 'pageSize', type: 'integer' }],
+    '/api/v1/whatsapp/orders': [{ name: 'status', type: 'string' }, { name: 'page', type: 'integer' }, { name: 'pageSize', type: 'integer' }],
+    '/api/v1/whatsapp/exceptions': [{ name: 'status', type: 'string' }, { name: 'page', type: 'integer' }, { name: 'pageSize', type: 'integer' }],
+    '/api/v1/whatsapp/activity': [{ name: 'status', type: 'string' }, { name: 'page', type: 'integer' }, { name: 'pageSize', type: 'integer' }],
   };
   for (const [path, parameters] of Object.entries(queryParameters)) { const operation = (document.paths as any)[path]?.get; if (operation) operation.parameters = [...(operation.parameters ?? []), ...parameters.map(parameter => ({ name: parameter.name, in: 'query', required: parameter.required ?? false, schema: { type: parameter.type, ...(parameter.format ? { format: parameter.format } : {}) } }))]; }
   await writeFile('docs/openapi.json', JSON.stringify(document, null, 2));

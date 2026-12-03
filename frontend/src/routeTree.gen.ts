@@ -10,19 +10,24 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AiActivityRouteImport } from './routes/ai-activity'
 import { Route as AiUsageRouteImport } from './routes/ai-usage'
 import { Route as AnalyticsRouteImport } from './routes/analytics'
 import { Route as CopilotRouteImport } from './routes/copilot'
 import { Route as CustomersRouteImport } from './routes/customers'
 import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as DealsRouteImport } from './routes/deals'
 import { Route as DocumentsRouteImport } from './routes/documents'
+import { Route as ExceptionsRouteImport } from './routes/exceptions'
 import { Route as ExchangeRouteImport } from './routes/exchange'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as IntegrationsRouteImport } from './routes/integrations'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MessagesRouteImport } from './routes/messages'
 import { Route as NotificationsRouteImport } from './routes/notifications'
+import { Route as OrdersRouteImport } from './routes/orders'
 import { Route as PaymentsRouteImport } from './routes/payments'
+import { Route as PayoutsRouteImport } from './routes/payouts'
 import { Route as ProcurementRouteImport } from './routes/procurement'
 import { Route as QuotationsRouteImport } from './routes/quotations'
 import { Route as RegisterRouteImport } from './routes/register'
@@ -34,6 +39,8 @@ import { Route as ShipmentsRouteImport } from './routes/shipments'
 import { Route as SourcingRouteImport } from './routes/sourcing'
 import { Route as SuppliersRouteImport } from './routes/suppliers'
 import { Route as SupportRouteImport } from './routes/support'
+import { Route as TrackingRouteImport } from './routes/tracking'
+import { Route as TransactionsRouteImport } from './routes/transactions'
 import { Route as UsersRouteImport } from './routes/users'
 import { Route as VerificationRouteImport } from './routes/verification'
 import { Route as WarehousesRouteImport } from './routes/warehouses'
@@ -43,6 +50,11 @@ import { Route as AuthGoogleRouteImport } from './routes/auth/google'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AiActivityRoute = AiActivityRouteImport.update({
+  id: '/ai-activity',
+  path: '/ai-activity',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AiUsageRoute = AiUsageRouteImport.update({
@@ -70,9 +82,19 @@ const DashboardRoute = DashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DealsRoute = DealsRouteImport.update({
+  id: '/deals',
+  path: '/deals',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DocumentsRoute = DocumentsRouteImport.update({
   id: '/documents',
   path: '/documents',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExceptionsRoute = ExceptionsRouteImport.update({
+  id: '/exceptions',
+  path: '/exceptions',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ExchangeRoute = ExchangeRouteImport.update({
@@ -105,9 +127,19 @@ const NotificationsRoute = NotificationsRouteImport.update({
   path: '/notifications',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OrdersRoute = OrdersRouteImport.update({
+  id: '/orders',
+  path: '/orders',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PaymentsRoute = PaymentsRouteImport.update({
   id: '/payments',
   path: '/payments',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PayoutsRoute = PayoutsRouteImport.update({
+  id: '/payouts',
+  path: '/payouts',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProcurementRoute = ProcurementRouteImport.update({
@@ -165,6 +197,16 @@ const SupportRoute = SupportRouteImport.update({
   path: '/support',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TrackingRoute = TrackingRouteImport.update({
+  id: '/tracking',
+  path: '/tracking',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TransactionsRoute = TransactionsRouteImport.update({
+  id: '/transactions',
+  path: '/transactions',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UsersRoute = UsersRouteImport.update({
   id: '/users',
   path: '/users',
@@ -193,19 +235,24 @@ const AuthGoogleRoute = AuthGoogleRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/ai-activity': typeof AiActivityRoute
   '/ai-usage': typeof AiUsageRoute
   '/analytics': typeof AnalyticsRoute
   '/copilot': typeof CopilotRoute
   '/customers': typeof CustomersRoute
   '/dashboard': typeof DashboardRoute
+  '/deals': typeof DealsRoute
   '/documents': typeof DocumentsRoute
+  '/exceptions': typeof ExceptionsRoute
   '/exchange': typeof ExchangeRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/integrations': typeof IntegrationsRoute
   '/login': typeof LoginRoute
   '/messages': typeof MessagesRoute
   '/notifications': typeof NotificationsRoute
+  '/orders': typeof OrdersRoute
   '/payments': typeof PaymentsRoute
+  '/payouts': typeof PayoutsRoute
   '/procurement': typeof ProcurementRoute
   '/quotations': typeof QuotationsRoute
   '/register': typeof RegisterRoute
@@ -217,6 +264,8 @@ export interface FileRoutesByFullPath {
   '/sourcing': typeof SourcingRoute
   '/suppliers': typeof SuppliersRoute
   '/support': typeof SupportRoute
+  '/tracking': typeof TrackingRoute
+  '/transactions': typeof TransactionsRoute
   '/users': typeof UsersRoute
   '/verification': typeof VerificationRoute
   '/warehouses': typeof WarehousesRoute
@@ -225,19 +274,24 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/ai-activity': typeof AiActivityRoute
   '/ai-usage': typeof AiUsageRoute
   '/analytics': typeof AnalyticsRoute
   '/copilot': typeof CopilotRoute
   '/customers': typeof CustomersRoute
   '/dashboard': typeof DashboardRoute
+  '/deals': typeof DealsRoute
   '/documents': typeof DocumentsRoute
+  '/exceptions': typeof ExceptionsRoute
   '/exchange': typeof ExchangeRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/integrations': typeof IntegrationsRoute
   '/login': typeof LoginRoute
   '/messages': typeof MessagesRoute
   '/notifications': typeof NotificationsRoute
+  '/orders': typeof OrdersRoute
   '/payments': typeof PaymentsRoute
+  '/payouts': typeof PayoutsRoute
   '/procurement': typeof ProcurementRoute
   '/quotations': typeof QuotationsRoute
   '/register': typeof RegisterRoute
@@ -249,6 +303,8 @@ export interface FileRoutesByTo {
   '/sourcing': typeof SourcingRoute
   '/suppliers': typeof SuppliersRoute
   '/support': typeof SupportRoute
+  '/tracking': typeof TrackingRoute
+  '/transactions': typeof TransactionsRoute
   '/users': typeof UsersRoute
   '/verification': typeof VerificationRoute
   '/warehouses': typeof WarehousesRoute
@@ -258,19 +314,24 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/ai-activity': typeof AiActivityRoute
   '/ai-usage': typeof AiUsageRoute
   '/analytics': typeof AnalyticsRoute
   '/copilot': typeof CopilotRoute
   '/customers': typeof CustomersRoute
   '/dashboard': typeof DashboardRoute
+  '/deals': typeof DealsRoute
   '/documents': typeof DocumentsRoute
+  '/exceptions': typeof ExceptionsRoute
   '/exchange': typeof ExchangeRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/integrations': typeof IntegrationsRoute
   '/login': typeof LoginRoute
   '/messages': typeof MessagesRoute
   '/notifications': typeof NotificationsRoute
+  '/orders': typeof OrdersRoute
   '/payments': typeof PaymentsRoute
+  '/payouts': typeof PayoutsRoute
   '/procurement': typeof ProcurementRoute
   '/quotations': typeof QuotationsRoute
   '/register': typeof RegisterRoute
@@ -282,6 +343,8 @@ export interface FileRoutesById {
   '/sourcing': typeof SourcingRoute
   '/suppliers': typeof SuppliersRoute
   '/support': typeof SupportRoute
+  '/tracking': typeof TrackingRoute
+  '/transactions': typeof TransactionsRoute
   '/users': typeof UsersRoute
   '/verification': typeof VerificationRoute
   '/warehouses': typeof WarehousesRoute
@@ -292,19 +355,24 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/ai-activity'
     | '/ai-usage'
     | '/analytics'
     | '/copilot'
     | '/customers'
     | '/dashboard'
+    | '/deals'
     | '/documents'
+    | '/exceptions'
     | '/exchange'
     | '/forgot-password'
     | '/integrations'
     | '/login'
     | '/messages'
     | '/notifications'
+    | '/orders'
     | '/payments'
+    | '/payouts'
     | '/procurement'
     | '/quotations'
     | '/register'
@@ -316,6 +384,8 @@ export interface FileRouteTypes {
     | '/sourcing'
     | '/suppliers'
     | '/support'
+    | '/tracking'
+    | '/transactions'
     | '/users'
     | '/verification'
     | '/warehouses'
@@ -324,19 +394,24 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/ai-activity'
     | '/ai-usage'
     | '/analytics'
     | '/copilot'
     | '/customers'
     | '/dashboard'
+    | '/deals'
     | '/documents'
+    | '/exceptions'
     | '/exchange'
     | '/forgot-password'
     | '/integrations'
     | '/login'
     | '/messages'
     | '/notifications'
+    | '/orders'
     | '/payments'
+    | '/payouts'
     | '/procurement'
     | '/quotations'
     | '/register'
@@ -348,6 +423,8 @@ export interface FileRouteTypes {
     | '/sourcing'
     | '/suppliers'
     | '/support'
+    | '/tracking'
+    | '/transactions'
     | '/users'
     | '/verification'
     | '/warehouses'
@@ -356,19 +433,24 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/ai-activity'
     | '/ai-usage'
     | '/analytics'
     | '/copilot'
     | '/customers'
     | '/dashboard'
+    | '/deals'
     | '/documents'
+    | '/exceptions'
     | '/exchange'
     | '/forgot-password'
     | '/integrations'
     | '/login'
     | '/messages'
     | '/notifications'
+    | '/orders'
     | '/payments'
+    | '/payouts'
     | '/procurement'
     | '/quotations'
     | '/register'
@@ -380,6 +462,8 @@ export interface FileRouteTypes {
     | '/sourcing'
     | '/suppliers'
     | '/support'
+    | '/tracking'
+    | '/transactions'
     | '/users'
     | '/verification'
     | '/warehouses'
@@ -389,19 +473,24 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AiActivityRoute: typeof AiActivityRoute
   AiUsageRoute: typeof AiUsageRoute
   AnalyticsRoute: typeof AnalyticsRoute
   CopilotRoute: typeof CopilotRoute
   CustomersRoute: typeof CustomersRoute
   DashboardRoute: typeof DashboardRoute
+  DealsRoute: typeof DealsRoute
   DocumentsRoute: typeof DocumentsRoute
+  ExceptionsRoute: typeof ExceptionsRoute
   ExchangeRoute: typeof ExchangeRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   IntegrationsRoute: typeof IntegrationsRoute
   LoginRoute: typeof LoginRoute
   MessagesRoute: typeof MessagesRoute
   NotificationsRoute: typeof NotificationsRoute
+  OrdersRoute: typeof OrdersRoute
   PaymentsRoute: typeof PaymentsRoute
+  PayoutsRoute: typeof PayoutsRoute
   ProcurementRoute: typeof ProcurementRoute
   QuotationsRoute: typeof QuotationsRoute
   RegisterRoute: typeof RegisterRoute
@@ -413,6 +502,8 @@ export interface RootRouteChildren {
   SourcingRoute: typeof SourcingRoute
   SuppliersRoute: typeof SuppliersRoute
   SupportRoute: typeof SupportRoute
+  TrackingRoute: typeof TrackingRoute
+  TransactionsRoute: typeof TransactionsRoute
   UsersRoute: typeof UsersRoute
   VerificationRoute: typeof VerificationRoute
   WarehousesRoute: typeof WarehousesRoute
@@ -427,6 +518,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ai-activity': {
+      id: '/ai-activity'
+      path: '/ai-activity'
+      fullPath: '/ai-activity'
+      preLoaderRoute: typeof AiActivityRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ai-usage': {
@@ -464,11 +562,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/deals': {
+      id: '/deals'
+      path: '/deals'
+      fullPath: '/deals'
+      preLoaderRoute: typeof DealsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/documents': {
       id: '/documents'
       path: '/documents'
       fullPath: '/documents'
       preLoaderRoute: typeof DocumentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/exceptions': {
+      id: '/exceptions'
+      path: '/exceptions'
+      fullPath: '/exceptions'
+      preLoaderRoute: typeof ExceptionsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/exchange': {
@@ -513,11 +625,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NotificationsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/orders': {
+      id: '/orders'
+      path: '/orders'
+      fullPath: '/orders'
+      preLoaderRoute: typeof OrdersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/payments': {
       id: '/payments'
       path: '/payments'
       fullPath: '/payments'
       preLoaderRoute: typeof PaymentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/payouts': {
+      id: '/payouts'
+      path: '/payouts'
+      fullPath: '/payouts'
+      preLoaderRoute: typeof PayoutsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/procurement': {
@@ -597,6 +723,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SupportRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tracking': {
+      id: '/tracking'
+      path: '/tracking'
+      fullPath: '/tracking'
+      preLoaderRoute: typeof TrackingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/transactions': {
+      id: '/transactions'
+      path: '/transactions'
+      fullPath: '/transactions'
+      preLoaderRoute: typeof TransactionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/users': {
       id: '/users'
       path: '/users'
@@ -637,19 +777,24 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AiActivityRoute: AiActivityRoute,
   AiUsageRoute: AiUsageRoute,
   AnalyticsRoute: AnalyticsRoute,
   CopilotRoute: CopilotRoute,
   CustomersRoute: CustomersRoute,
   DashboardRoute: DashboardRoute,
+  DealsRoute: DealsRoute,
   DocumentsRoute: DocumentsRoute,
+  ExceptionsRoute: ExceptionsRoute,
   ExchangeRoute: ExchangeRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   IntegrationsRoute: IntegrationsRoute,
   LoginRoute: LoginRoute,
   MessagesRoute: MessagesRoute,
   NotificationsRoute: NotificationsRoute,
+  OrdersRoute: OrdersRoute,
   PaymentsRoute: PaymentsRoute,
+  PayoutsRoute: PayoutsRoute,
   ProcurementRoute: ProcurementRoute,
   QuotationsRoute: QuotationsRoute,
   RegisterRoute: RegisterRoute,
@@ -661,6 +806,8 @@ const rootRouteChildren: RootRouteChildren = {
   SourcingRoute: SourcingRoute,
   SuppliersRoute: SuppliersRoute,
   SupportRoute: SupportRoute,
+  TrackingRoute: TrackingRoute,
+  TransactionsRoute: TransactionsRoute,
   UsersRoute: UsersRoute,
   VerificationRoute: VerificationRoute,
   WarehousesRoute: WarehousesRoute,

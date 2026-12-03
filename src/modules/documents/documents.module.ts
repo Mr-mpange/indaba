@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Injectable, Module, Param, Post, Query, StreamableFile, UploadedFile, UseGuards, UseInterceptors, BadRequestException } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { JwtModule } from '@nestjs/jwt';
+import { Type } from 'class-transformer';
 import { IsBoolean, IsDateString, IsIn, IsInt, IsOptional, IsString, Min, MinLength, MaxLength } from 'class-validator';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { PrivateStorageService } from '../../common/storage/private-storage.service';
@@ -17,7 +18,7 @@ export class DocumentVersionDto { @IsString() objectKey!: string; @IsString() or
 export class DocumentGrantDto { @IsString() userId!: string; @IsOptional() @IsString() permission?: string; }
 export class IndexDocumentDto { @IsString() @MinLength(1) @MaxLength(2_000_000) text!: string; }
 export class ExtractDocumentDto { @IsOptional() @IsString() versionId?: string; }
-export class DocumentSearchQueryDto { @IsOptional() @IsString() q = ''; @IsOptional() @IsInt() @Min(1) page = 1; @IsOptional() @IsInt() @Min(1) pageSize = 20; }
+export class DocumentSearchQueryDto { @IsOptional() @IsString() q = ''; @IsOptional() @Type(() => Number) @IsInt() @Min(1) page = 1; @IsOptional() @Type(() => Number) @IsInt() @Min(1) pageSize = 20; }
 function cosine(a: number[], b: number[]) { if (!a.length || a.length !== b.length) return 0; let dot = 0; let aa = 0; let bb = 0; for (let i = 0; i < a.length; i++) { dot += a[i] * b[i]; aa += a[i] * a[i]; bb += b[i] * b[i]; } return aa && bb ? dot / Math.sqrt(aa * bb) : 0; }
 export function retentionDate(raw?: string) { if (!raw) return undefined; const date = new Date(raw); if (Number.isNaN(date.getTime()) || date <= new Date()) throw new BadRequestException('retentionUntil must be a future date'); return date; }
 @Injectable() export class DocumentsService { constructor(private readonly prisma: PrismaService, private readonly storage: PrivateStorageService, private readonly ai: AiClientService, private readonly audit: AuditService) {} private async access(user: AuthUser, id: string) { const document = await this.prisma.document.findFirstOrThrow({ where: { id, organisationId: user.organisationId!, OR: [{ restricted: false }, { restricted: true, accessGrants: { some: { userId: user.userId, permission: { in: ['READ', 'WRITE', 'ADMIN'] } } } }] } }); if (document.retentionUntil && document.retentionUntil <= new Date()) throw new BadRequestException('Document retention period has expired'); return document; } private async writeAccess(user: AuthUser, id: string) { const document = await this.prisma.document.findFirstOrThrow({ where: { id, organisationId: user.organisationId!, OR: [{ restricted: false }, { restricted: true, accessGrants: { some: { userId: user.userId, permission: { in: ['WRITE', 'ADMIN'] } } } }] } }); if (document.retentionUntil && document.retentionUntil <= new Date()) throw new BadRequestException('Document retention period has expired'); return document; }

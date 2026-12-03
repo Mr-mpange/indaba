@@ -1,4 +1,4 @@
-import { BadRequestException, Controller, Get, Injectable, Module, OnModuleInit, Param, Post, UseGuards } from '@nestjs/common';
+import { BadRequestException, Controller, Get, Injectable, Module, OnModuleDestroy, OnModuleInit, Param, Post, UseGuards } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -16,6 +16,10 @@ import { assertSafeResolvedExternalEndpoint } from '../../common/security/networ
 import { isReceiptProcessable } from '../payments/payment.rules';
 import { BackgroundQueueService } from '../../common/queue/background-queue.service';
 import { reportCurrency, reportDates } from '../reports/reports.module';
+import { WhatsAppAutomationModule } from '../whatsapp-automation/whatsapp-automation.module';
+import { WhatsAppAgentService } from '../whatsapp-automation/whatsapp-agent.service';
+import { OutboxService } from '../../common/outbox/outbox.service';
+import { SnippePaymentsModule, SnippePaymentsService } from '../snippe/snippe-payments.module';
 
 export function providerReference(payload: unknown): string | null { if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null; const value = payload as Record<string, unknown>; for (const key of ['id', 'message_id', 'messageId', 'reference']) { if (typeof value[key] !== 'string') continue; const reference = value[key].trim(); if (reference && reference.length <= 200) return reference; } return null; }
 export const notificationDeliveryCandidates = ['PENDING', 'AWAITING_ACTIVATION'] as const;
@@ -31,9 +35,30 @@ export function documentExtractionClaimWhere(documentId: string, organisationId:
 export function outboxClaimWhere(event: { id: string; attempts: number }, organisationId: string) { return { id: event.id, organisationId, publishedAt: null, deadLetteredAt: null, attempts: event.attempts, nextAttemptAt: { lte: new Date() } }; }
 
 @Injectable()
-export class WorkerService implements OnModuleInit {
-  constructor(private readonly prisma: PrismaService, private readonly ai: AiClientService, private readonly storage: PrivateStorageService, private readonly audit: AuditService, private readonly aiUsage?: AiUsageService, private readonly secrets?: SecretBoxService, private readonly queue?: BackgroundQueueService) {}
-  onModuleInit() { this.queue?.registerProcessor((jobId, organisationId) => this.processJobs(organisationId, 1, jobId)); }
+export class WorkerService implements OnModuleInit, OnModuleDestroy {
+  private reservationSweep?: NodeJS.Timeout;
+  private outboxSweep?: NodeJS.Timeout;
+  private outboxSweepRunning = false;
+  constructor(private readonly prisma: PrismaService, private readonly ai: AiClientService, private readonly storage: PrivateStorageService, private readonly audit: AuditService, private readonly aiUsage?: AiUsageService, private readonly secrets?: SecretBoxService, private readonly queue?: BackgroundQueueService, private readonly whatsappAgent?: WhatsAppAgentService, private readonly outbox?: OutboxService, private readonly snippe?: SnippePaymentsService) {}
+  onModuleInit() {
+    this.queue?.registerProcessor((jobId, organisationId) => this.processJobs(organisationId, 1, jobId));
+    this.reservationSweep = setInterval(() => { void this.whatsappAgent?.expireReservations().catch(() => undefined); }, 60_000); this.reservationSweep.unref();
+    const publish = async () => {
+      if (this.outboxSweepRunning) return;
+      this.outboxSweepRunning = true;
+      try {
+        const organisations = await this.prisma.organisation.findMany({ select: { id: true }, take: 1000 });
+        for (const organisation of organisations) {
+          await this.processOutbox(organisation.id, 25);
+          await this.dispatchJobs(organisation.id, 50);
+        }
+      } catch { /* persistent outbox/job rows are retried on the next sweep */ }
+      finally { this.outboxSweepRunning = false; }
+    };
+    this.outboxSweep = setInterval(() => { void publish(); }, 5_000); this.outboxSweep.unref();
+    void publish();
+  }
+  onModuleDestroy() { if (this.reservationSweep) clearInterval(this.reservationSweep); if (this.outboxSweep) clearInterval(this.outboxSweep); }
   private notificationTemplate(eventType: string, aggregateType: string, aggregateId: string) { const templates: Record<string, { title: string; body: string }> = { 'payment_receipt.uploaded': { title: 'Payment receipt uploaded', body: 'A payment receipt is ready for processing and review.' }, 'payment_receipt.reviewed': { title: 'Payment receipt reviewed', body: 'A payment receipt review decision has been recorded.' }, 'procurement.purchase_order.created': { title: 'Purchase order created', body: 'A purchase order has been created and is awaiting workflow action.' }, 'shipment.created': { title: 'Shipment created', body: 'A shipment record has been created for logistics processing.' }, 'supplier_payment.created': { title: 'Supplier payment request created', body: 'A supplier payment request requires its configured workflow.' }, 'exchange.created': { title: 'Exchange request created', body: 'An exchange request has been created and requires approval.' } }; return templates[eventType] ?? { title: `Business event: ${eventType}`, body: `Event ${eventType} was recorded for ${aggregateType} ${aggregateId}.` }; }
 
   async processOutbox(organisationId: string, limit = 25) {
@@ -45,7 +70,25 @@ export class WorkerService implements OnModuleInit {
       try {
         await this.prisma.$transaction(async tx => {
           const eventPayload = event.payload as { userId?: string; email?: string; resetToken?: string; expiresAt?: string };
-          if (event.eventType === 'auth.password_reset_requested') {
+          if (event.eventType === 'PaymentInitiationRequested' && event.organisationId) {
+            const payload = event.payload as { orderId?: string };
+            if (!payload.orderId) throw new Error('Payment initiation event payload is incomplete');
+            await tx.processingJob.upsert({ where: { organisationId_kind_idempotencyKey: { organisationId: event.organisationId, kind: 'PAYMENT_INITIATION', idempotencyKey: `outbox:${event.id}` } }, update: {}, create: { organisationId: event.organisationId, kind: 'PAYMENT_INITIATION', idempotencyKey: `outbox:${event.id}`, payload: { orderId: payload.orderId }, status: 'PENDING' }, select: { id: true, kind: true } });
+          } else if (event.eventType === 'OrderActivated' && event.organisationId) {
+            const order = await tx.tradeOrder.findFirst({ where: { id: event.aggregateId, organisationId: event.organisationId }, include: { customer: { include: { addresses: { where: { isPrimary: true }, take: 1 } } }, warehouseBooking: { include: { warehouse: true } }, deal: true, shipment: true } });
+            if (order?.warehouseBooking && !order.shipment) {
+              const address = order.customer.addresses[0];
+              if (address) {
+                const trackingReference = `MTC-${createHash('sha256').update(`${order.id}:${event.id}`).digest('hex').slice(0, 16).toUpperCase()}`;
+                const requirements = order.deal.requirements && typeof order.deal.requirements === 'object' && !Array.isArray(order.deal.requirements) ? order.deal.requirements as Record<string, unknown> : {};
+                const shipment = await tx.shipment.create({ data: { organisationId: event.organisationId, tradeOrderId: order.id, reference: `SHIP-${order.reference}`, trackingReference, status: 'AWAITING_WAREHOUSE_RECEIPT', origin: order.warehouseBooking.warehouse.city, destination: `${address.city}, ${address.country}`, cargo: { productCategory: requirements.productCategory ?? 'Customer goods', warehouseBookingId: order.warehouseBooking.id, orderId: order.id } } });
+                const milestone = await tx.shipmentEvent.create({ data: { shipmentId: shipment.id, status: 'AWAITING_WAREHOUSE_RECEIPT', location: order.warehouseBooking.warehouse.city, details: { source: 'order_activation', orderId: order.id }, occurredAt: new Date() } });
+                await this.outbox?.enqueue({ organisationId: event.organisationId, eventType: 'ShipmentUpdated', aggregateType: 'Shipment', aggregateId: shipment.id, payload: { shipmentId: shipment.id, customerId: order.customerId, status: shipment.status, location: shipment.origin, occurredAt: milestone.occurredAt.toISOString(), eventId: milestone.id } }, tx);
+              } else {
+                await tx.operationalException.create({ data: { organisationId: event.organisationId, workflow: 'SHIPMENT_CREATION', severity: 'MEDIUM', resourceType: 'TradeOrder', resourceId: order.id, reason: 'Paid warehouse order has no primary customer delivery address; shipment record needs an address before dispatch.' } });
+              }
+            }
+          } else if (event.eventType === 'auth.password_reset_requested') {
             if (!event.organisationId || !eventPayload.userId || !eventPayload.resetToken || !eventPayload.expiresAt) throw new Error('Password reset event payload is incomplete');
             const publicBase = process.env.APP_PUBLIC_URL?.replace(/\/$/, '');
             const status = publicBase ? 'PENDING' : 'AWAITING_ACTIVATION';
@@ -60,6 +103,10 @@ export class WorkerService implements OnModuleInit {
           }
           await tx.outboxEvent.update({ where: { id: event.id }, data: { publishedAt: new Date(), lastError: null } });
         }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+        if (event.eventType === 'PaymentInitiationRequested' && this.queue) {
+          const pendingPayment = await this.prisma.processingJob.findFirst({ where: { organisationId, kind: 'PAYMENT_INITIATION', idempotencyKey: `outbox:${event.id}` }, select: { id: true, kind: true } });
+          if (pendingPayment) await this.queue.dispatch(pendingPayment.id, pendingPayment.kind, organisationId);
+        }
         processed++;
       } catch (error) {
         failed++;
@@ -177,7 +224,25 @@ export class WorkerService implements OnModuleInit {
       const claimed = await this.prisma.processingJob.updateMany({ where: { id: job.id, organisationId, status: { in: ['PENDING', 'RETRY_WAIT'] }, attempts: job.attempts }, data: { status: 'RUNNING', attempts: { increment: 1 }, startedAt: new Date() } });
       if (!claimed.count) continue;
       try {
-        if (job.kind === 'REPORT_EXPORT') {
+        if (job.kind === 'WHATSAPP_MESSAGE') {
+          if (!this.whatsappAgent) throw new Error('WhatsApp agent worker is unavailable');
+          const payload = job.payload as { messageId?: string };
+          if (!payload.messageId) throw new Error('WhatsApp message job payload is incomplete');
+          await this.whatsappAgent.processInbound(organisationId, payload.messageId);
+          await this.prisma.processingJob.updateMany({ where: workerCompletionWhere(job, organisationId), data: { status: 'COMPLETED', completedAt: new Date(), lastError: null } });
+        } else if (job.kind === 'PAYMENT_INITIATION') {
+          await this.prisma.$transaction(async tx => {
+            const payload = job.payload as { orderId?: string };
+            if (payload.orderId) await tx.operationalException.create({ data: { organisationId, workflow: 'PAYMENT_METHOD_SELECTION', severity: 'MEDIUM', resourceType: 'TradeOrder', resourceId: payload.orderId, reason: 'Legacy automatic payment initiation was stopped. The customer must choose Pay Now or Pay Later and authorize collection.' } });
+            await tx.processingJob.updateMany({ where: workerCompletionWhere(job, organisationId), data: { status: 'DEAD_LETTER', completedAt: new Date(), lastError: 'Customer payment method selection and authorization are required.' } });
+          });
+        } else if (job.kind === 'SNIPPE_WEBHOOK') {
+          if (!this.snippe) throw new Error('Snippe webhook processor is unavailable');
+          const payload = job.payload as { snippeEventId?: string };
+          if (!payload.snippeEventId) throw new Error('Snippe webhook job payload is incomplete');
+          await this.snippe.processWebhook(payload.snippeEventId);
+          await this.prisma.processingJob.updateMany({ where: workerCompletionWhere(job, organisationId), data: { status: 'COMPLETED', completedAt: new Date(), lastError: null } });
+        } else if (job.kind === 'REPORT_EXPORT') {
           const payload = job.payload as { reportExportId?: string; format?: 'JSON' | 'CSV' | 'XLSX' | 'PDF'; filters?: { from?: string | null; to?: string | null } };
           if (!payload.reportExportId || !payload.format || !payload.filters) throw new Error('Report export job payload is incomplete');
           const content = await this.buildReportExport(organisationId, payload.filters, payload.format);
@@ -293,5 +358,5 @@ export class WorkerService implements OnModuleInit {
 
 @Controller('workers') @UseGuards(JwtAuthGuard)
 class WorkerController { constructor(private readonly service: WorkerService) {} @Get('health') @RequirePermissions('platform.workers.view') health(@CurrentUser() user: AuthUser) { return this.service.health(user.organisationId!); } @Post('outbox/run') @RequirePermissions('platform.workers.run') run(@CurrentUser() user: AuthUser) { return this.service.processOutbox(user.organisationId!); } @Post('jobs/run') @RequirePermissions('platform.workers.run') jobs(@CurrentUser() user: AuthUser) { return this.service.processJobs(user.organisationId!); } @Post('jobs/dispatch') @RequirePermissions('platform.workers.run') dispatch(@CurrentUser() user: AuthUser) { return this.service.dispatchJobs(user.organisationId!); } @Post('jobs/:id/cancel') @RequirePermissions('platform.workers.run') cancel(@CurrentUser() user: AuthUser, @Param('id') id: string) { return this.service.cancelJob(user.organisationId!, id, user.userId); } @Post('notifications/run') @RequirePermissions('platform.workers.run') notifications(@CurrentUser() user: AuthUser) { return this.service.processNotifications(user.organisationId!); } }
-@Module({ imports: [JwtModule.register({})], controllers: [WorkerController], providers: [WorkerService, JwtAuthGuard] })
+@Module({ imports: [JwtModule.register({}), WhatsAppAutomationModule, SnippePaymentsModule], controllers: [WorkerController], providers: [WorkerService, JwtAuthGuard] })
 export class WorkersModule {}

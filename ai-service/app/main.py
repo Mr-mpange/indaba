@@ -210,6 +210,18 @@ class EmbeddingResponse(BaseModel):
     model: str | None = None
     usage: dict[str, int] | None = None
 
+class AgentTurnRequest(BaseModel):
+    messages: list[dict[str, Any]] = Field(min_length=1, max_length=40)
+    tools: list[dict[str, Any]] = Field(default_factory=list, max_length=32)
+
+class AgentTurnResponse(BaseModel):
+    processing_status: Literal["completed", "tool_calls", "provider_unavailable"]
+    message: dict[str, Any] | None = None
+    provider: str | None = None
+    model: str | None = None
+    usage: dict[str, int] | None = None
+    error: str | None = None
+
 
 def _average_hash(raw: bytes) -> str | None:
     try:
@@ -238,16 +250,67 @@ def _chat_endpoint(base: str, provider_kind: str | None = None) -> str:
         return f"{base.rstrip('/')}/chat/completions"
     return base
 
-def _chat_payload(model: str, messages: list[dict[str, Any]], *, json_output: bool = False, provider_kind: str | None = None, stream: bool = False) -> dict[str, Any]:
+def _chat_payload(model: str, messages: list[dict[str, Any]], *, json_output: bool = False, provider_kind: str | None = None, stream: bool = False, tools: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     if _provider_kind(provider_kind) == "ollama":
         payload: dict[str, Any] = {"model": model, "messages": messages, "stream": stream}
         if json_output:
             payload["format"] = "json"
+        if tools:
+            payload["tools"] = tools
         return payload
     payload: dict[str, Any] = {"model": model, "temperature": 0, "messages": messages}
     if json_output:
         payload["response_format"] = {"type": "json_object"}
+    if tools:
+        payload["tools"] = tools
+        payload["tool_choice"] = "auto"
     return payload
+
+@app.post("/v1/agent/turn", response_model=AgentTurnResponse, dependencies=[Depends(authenticate)])
+async def agent_turn(request: AgentTurnRequest, x_ai_model: str | None = Header(default=None, alias="x-ai-model"), x_ai_provider_kind: str | None = Header(default=None, alias="x-ai-provider-kind"), x_ai_provider_url: str | None = Header(default=None, alias="x-ai-provider-url"), x_ai_provider_token: str | None = Header(default=None, alias="x-ai-provider-token")):
+    endpoint = x_ai_provider_url or os.getenv("AI_PROVIDER_URL")
+    api_key = x_ai_provider_token or os.getenv("AI_PROVIDER_API_KEY")
+    model = x_ai_model or os.getenv("AI_PROVIDER_MODEL", "gpt-4o-mini")
+    kind = _provider_kind(x_ai_provider_kind)
+    if kind not in {"openai-compatible", "openai", "ollama", "groq", "mistral", "together", "deepseek"}:
+        return AgentTurnResponse(processing_status="provider_unavailable", error="This provider adapter does not support tool calling.")
+    if not endpoint or (_provider_requires_token(kind) and not api_key):
+        return AgentTurnResponse(processing_status="provider_unavailable", error="No tool-capable AI provider is configured.")
+    if len(json.dumps(request.messages, ensure_ascii=False)) > 100_000 or len(json.dumps(request.tools, ensure_ascii=False)) > 50_000:
+        raise HTTPException(status_code=413, detail="Agent request exceeds the configured size limit")
+    payload = _chat_payload(model, request.messages, provider_kind=kind, tools=request.tools)
+    try:
+        assert_safe_provider_url(endpoint)
+        async with httpx.AsyncClient(timeout=55, follow_redirects=False) as client:
+            response = await client.post(_chat_endpoint(endpoint, kind), headers=_provider_headers(api_key), json=payload)
+            response.raise_for_status()
+            raw = response.json()
+            if kind == "ollama":
+                message = raw.get("message") or {}
+                normalized = {"role": "assistant", "content": message.get("content") or ""}
+                if message.get("tool_calls"):
+                    normalized["tool_calls"] = message["tool_calls"]
+            else:
+                normalized = (raw.get("choices") or [{}])[0].get("message") or {}
+            if normalized.get("role") != "assistant":
+                raise ValueError("Provider returned a malformed assistant turn")
+            tool_calls = normalized.get("tool_calls") or []
+            if not isinstance(tool_calls, list) or len(tool_calls) > 8:
+                raise ValueError("Provider returned an invalid number of tool calls")
+            for call in tool_calls:
+                function = call.get("function") if isinstance(call, dict) else None
+                if not isinstance(call.get("id"), str) or not isinstance(function, dict) or not isinstance(function.get("name"), str) or not isinstance(function.get("arguments"), (str, dict)):
+                    raise ValueError("Provider returned a malformed tool call")
+                if isinstance(function["arguments"], dict):
+                    function["arguments"] = json.dumps(function["arguments"], ensure_ascii=False)
+                if len(function["arguments"]) > 12_000:
+                    raise ValueError("Provider tool arguments exceed the configured size limit")
+            usage = _usage_from_payload(raw)
+            return AgentTurnResponse(processing_status="tool_calls" if tool_calls else "completed", message=normalized, provider="hosted", model=model, usage=usage)
+    except httpx.HTTPStatusError as error:
+        return AgentTurnResponse(processing_status="provider_unavailable", provider="hosted", model=model, error=f"AI provider returned HTTP {error.response.status_code}")
+    except Exception as error:
+        return AgentTurnResponse(processing_status="provider_unavailable", provider="hosted", model=model, error=f"AI tool-call inference failed ({type(error).__name__})")
 
 def _chat_content(payload: Any, provider_kind: str | None = None) -> str:
     if _provider_kind(provider_kind) == "ollama":

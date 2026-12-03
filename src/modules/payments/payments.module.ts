@@ -2,6 +2,7 @@ import { BadRequestException, Body, ConflictException, Controller, ForbiddenExce
 import { FileInterceptor } from '@nestjs/platform-express';
 import { IsDateString, IsEnum, IsIn, IsInt, IsOptional, IsString, Min, MinLength } from 'class-validator';
 import { JwtModule } from '@nestjs/jwt';
+import { Type } from 'class-transformer';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { OutboxService } from '../../common/outbox/outbox.service';
@@ -24,7 +25,7 @@ export function receiptProcessingRunningWhere(job: { id: string; attempts: numbe
 export function shouldRetryPaymentConflict(error: unknown, attempt: number) { const code = (error as { code?: string })?.code; return ['P2034', 'P2002'].includes(code ?? '') && attempt < 2; }
 
 export class ReviewReceiptDto { @IsIn(['approve', 'reject']) decision!: 'approve' | 'reject'; @IsString() @MinLength(2) note!: string; }
-export class ReceiptListQueryDto { @IsOptional() @IsEnum(ReceiptStatus) status?: ReceiptStatus; @IsOptional() @IsEnum(ReceiptReviewState) reviewState?: ReceiptReviewState; @IsOptional() @IsString() q?: string; @IsOptional() @IsDateString() from?: string; @IsOptional() @IsDateString() to?: string; @IsOptional() @IsInt() @Min(1) page = 1; @IsOptional() @IsInt() @Min(1) pageSize = 25; }
+export class ReceiptListQueryDto { @IsOptional() @IsEnum(ReceiptStatus) status?: ReceiptStatus; @IsOptional() @IsEnum(ReceiptReviewState) reviewState?: ReceiptReviewState; @IsOptional() @IsString() q?: string; @IsOptional() @IsDateString() from?: string; @IsOptional() @IsDateString() to?: string; @IsOptional() @Type(() => Number) @IsInt() @Min(1) page = 1; @IsOptional() @Type(() => Number) @IsInt() @Min(1) pageSize = 25; }
 
 @Injectable()
 export class PaymentsService {

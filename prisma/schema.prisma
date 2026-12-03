@@ -130,6 +130,7 @@ model User {
   approvedFinancialAdjustments FinancialAdjustment[] @relation("FinancialAdjustmentApprover")
   invoicePayments          InvoicePaymentAllocation[]
   supportRequestHistories   SupportRequestHistory[]
+  whatsappConfigurations    WhatsAppConfig[]
 }
 
 model Organisation {
@@ -178,6 +179,7 @@ model Organisation {
   organisationSubscriptions OrganisationSubscription[]
   billingRecords            BillingRecord[]
   integrationConfigs        IntegrationConfig[]
+  snippeWebhookEvents       SnippeWebhookEvent[]
   expenses                  Expense[]
   settings                  OrganisationSetting[]
   securityEvents            SecurityEvent[]
@@ -187,6 +189,14 @@ model Organisation {
   approvalPolicies          ApprovalPolicy[]
   financialAdjustments      FinancialAdjustment[]
   invoicePayments           InvoicePaymentAllocation[]
+  whatsappConfig            WhatsAppConfig?
+  whatsappContacts          WhatsAppContact[]
+  whatsappMessages          WhatsAppMessage[]
+  whatsappDeals             WhatsAppDeal[]
+  tradeOrders               TradeOrder[]
+  paymentIntents            PaymentIntent[]
+  operationalExceptions     OperationalException[]
+  aiAgentExecutions         AiAgentExecution[]
 }
 
 model OrganisationSetting {
@@ -395,6 +405,7 @@ model IntegrationConfig {
   baseUrl                String
   credentialsEncrypted   String?
   webhookSecretEncrypted String?
+  providerSettings       Json?
   status                 String               @default("AWAITING_ACTIVATION")
   lastTestedAt           DateTime?
   lastError              String?
@@ -402,6 +413,8 @@ model IntegrationConfig {
   updatedAt              DateTime             @updatedAt
   organisation           Organisation         @relation(fields: [organisationId], references: [id], onDelete: Cascade)
   syncRuns               IntegrationSyncRun[]
+  paymentIntents         PaymentIntent[]
+  snippeWebhookEvents    SnippeWebhookEvent[]
   user                   User?                @relation(fields: [userId], references: [id])
   userId                 String?              @db.Uuid
 
@@ -751,6 +764,10 @@ model Customer {
   activities         CustomerActivity[]
   serviceRecords     CustomerServiceRecord[]
   documents          Document[]
+  whatsappContacts   WhatsAppContact[]
+  whatsappDeals      WhatsAppDeal[]
+  tradeOrders        TradeOrder[]
+  warehouseBookings  WarehouseBooking[]
 
   @@unique([organisationId, email])
   @@index([organisationId, status, name])
@@ -874,6 +891,10 @@ model Warehouse {
   longitude         Decimal?                @db.Decimal(10, 7)
   capacitySqm       Decimal?                @db.Decimal(20, 4)
   availableSqm      Decimal?                @db.Decimal(20, 4)
+  capacityUnit      String                  @default("SQM")
+  productCategories Json?
+  specialHandling   Json?
+  restrictions      Json?
   monthlyPriceMinor BigInt?
   currency          String                  @default("CNY")
   facilities        Json?
@@ -892,25 +913,31 @@ model WarehouseBooking {
   id               String                    @id @default(uuid()) @db.Uuid
   organisationId   String                    @db.Uuid
   warehouseId      String                    @db.Uuid
-  requestedById    String                    @db.Uuid
+  requestedById    String?                   @db.Uuid
+  customerId       String?                   @db.Uuid
   enquiryId        String?                   @db.Uuid
   requestedSqm     Decimal                   @db.Decimal(20, 4)
   startAt          DateTime
   endAt            DateTime
   currency         String
   quotedPriceMinor BigInt?
+  expiresAt        DateTime?
+  idempotencyKey   String?
   status           String                    @default("REQUESTED")
   purpose          String?
   createdAt        DateTime                  @default(now())
   updatedAt        DateTime                  @updatedAt
   organisation     Organisation              @relation(fields: [organisationId], references: [id], onDelete: Cascade)
   warehouse        Warehouse                 @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
-  requestedBy      User                      @relation(fields: [requestedById], references: [id])
+  requestedBy      User?                     @relation(fields: [requestedById], references: [id])
+  customer         Customer?                 @relation(fields: [customerId], references: [id])
   enquiry          WarehouseEnquiry?         @relation(fields: [enquiryId], references: [id])
   history          WarehouseBookingHistory[]
+  tradeOrders      TradeOrder[]
 
   @@index([organisationId, status, startAt, endAt])
   @@index([warehouseId, status, startAt, endAt])
+  @@unique([organisationId, idempotencyKey])
 }
 
 model WarehouseAvailability {
@@ -972,6 +999,7 @@ model Shipment {
   destination          String
   carrier              String?
   trackingReference    String?
+  tradeOrderId         String?                       @unique @db.Uuid
   estimatedArrival     DateTime?
   cargo                Json
   createdAt            DateTime                      @default(now())
@@ -984,6 +1012,7 @@ model Shipment {
   exceptions           ShipmentException[]
   deliveryConfirmation ShipmentDeliveryConfirmation?
   freightQuotations   ShipmentFreightQuotation[]
+  tradeOrder          TradeOrder?                   @relation(fields: [tradeOrderId], references: [id], onDelete: SetNull)
 
   @@unique([organisationId, reference])
   @@index([organisationId, status, updatedAt])
@@ -1183,6 +1212,7 @@ model Invoice {
   totalMinor     BigInt
   status         String           @default("DRAFT")
   dueAt          DateTime?
+  tradeOrderId   String?          @unique @db.Uuid
   items          Json
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
@@ -1190,6 +1220,8 @@ model Invoice {
   organisation   Organisation     @relation(fields: [organisationId], references: [id], onDelete: Cascade)
   customer       Customer?        @relation(fields: [customerId], references: [id])
   payments       InvoicePaymentAllocation[]
+  tradeOrder     TradeOrder?      @relation(fields: [tradeOrderId], references: [id], onDelete: SetNull)
+  paymentIntents PaymentIntent[]
 
   @@unique([organisationId, reference])
   @@index([organisationId, status, dueAt])
@@ -1792,4 +1824,212 @@ model InvoicePaymentAllocation {
   @@unique([invoiceId, transactionId])
   @@index([organisationId, invoiceId, createdAt])
   @@index([organisationId, transactionId])
+}
+
+model WhatsAppConfig {
+  id                  String       @id @default(uuid()) @db.Uuid
+  organisationId      String       @unique @db.Uuid
+  metaAppId           String?
+  metaBusinessId      String?
+  phoneNumberId       String       @unique
+  businessAccountId   String?
+  graphApiUrl         String       @default("https://graph.facebook.com")
+  accessTokenEncrypted String
+  appSecretEncrypted String
+  verifyTokenEncrypted String
+  apiVersion          String       @default("v25.0")
+  enabled             Boolean      @default(false)
+  configuredById      String       @db.Uuid
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+  organisation        Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  configuredBy        User         @relation(fields: [configuredById], references: [id], onDelete: Restrict)
+}
+
+model WhatsAppContact {
+  id                String       @id @default(uuid()) @db.Uuid
+  organisationId    String       @db.Uuid
+  waId              String
+  customerId        String?      @db.Uuid
+  consentAt         DateTime?
+  consentSource     String?
+  optedOutAt         DateTime?
+  language           String       @default("en")
+  lastInboundAt      DateTime?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+  organisation       Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  customer           Customer?    @relation(fields: [customerId], references: [id], onDelete: SetNull)
+
+  @@unique([organisationId, waId])
+  @@index([organisationId, customerId])
+}
+
+model WhatsAppMessage {
+  id                String       @id @default(uuid()) @db.Uuid
+  organisationId    String       @db.Uuid
+  contactId         String       @db.Uuid
+  providerMessageId String
+  idempotencyKey    String?
+  direction         String
+  messageType       String       @default("TEXT")
+  body              String?
+  payload           Json?
+  status            String       @default("RECEIVED")
+  failureReason     String?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  organisation      Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+
+  @@unique([organisationId, providerMessageId])
+  @@unique([organisationId, idempotencyKey])
+  @@index([organisationId, contactId, createdAt])
+  @@index([organisationId, status, createdAt])
+}
+
+model WhatsAppDeal {
+  id                 String       @id @default(uuid()) @db.Uuid
+  organisationId     String       @db.Uuid
+  contactId          String       @db.Uuid
+  customerId         String?      @db.Uuid
+  status             String       @default("NEW")
+  idempotencyKey     String
+  requirements       Json?
+  offers             Json?
+  acceptedPriceMinor BigInt?
+  currency           String?
+  commercialTerms    Json?
+  summary            String?
+  acceptedAt         DateTime?
+  acceptanceMessageId String?
+  orderId            String?      @db.Uuid
+  invoiceId          String?      @db.Uuid
+  expiresAt          DateTime?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+  organisation       Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  customer           Customer?    @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  tradeOrder         TradeOrder?
+
+  @@unique([organisationId, idempotencyKey])
+  @@index([organisationId, status, createdAt])
+  @@index([organisationId, customerId, createdAt])
+}
+
+model TradeOrder {
+  id                 String             @id @default(uuid()) @db.Uuid
+  organisationId     String             @db.Uuid
+  customerId         String             @db.Uuid
+  dealId             String             @unique @db.Uuid
+  warehouseBookingId String?            @db.Uuid
+  reference          String
+  status             String             @default("AWAITING_PAYMENT")
+  currency           String
+  totalMinor         BigInt
+  items              Json
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  organisation       Organisation       @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  customer           Customer           @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  deal               WhatsAppDeal       @relation(fields: [dealId], references: [id], onDelete: Restrict)
+  warehouseBooking   WarehouseBooking?  @relation(fields: [warehouseBookingId], references: [id], onDelete: SetNull)
+  invoice            Invoice?
+  shipment           Shipment?
+  paymentIntents     PaymentIntent[]
+
+  @@unique([organisationId, reference])
+  @@index([organisationId, customerId, createdAt])
+  @@index([organisationId, status, createdAt])
+}
+
+model PaymentIntent {
+  id                    String       @id @default(uuid()) @db.Uuid
+  organisationId        String       @db.Uuid
+  orderId               String       @db.Uuid
+  invoiceId             String       @db.Uuid
+  integrationId         String       @db.Uuid
+  paymentReference      String       @unique
+  providerReference     String?
+  status                String       @default("PENDING")
+  amountMinor           BigInt
+  amountReceivedMinor   BigInt       @default(0)
+  currency              String
+  paymentUrl            String?
+  checkoutShortUrl      String?
+  paymentMethod         String?
+  expiresAt             DateTime
+  confirmedAt           DateTime?
+  providerEvidence      Json?
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+  organisation          Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  order                 TradeOrder   @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  invoice               Invoice      @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  integration           IntegrationConfig @relation(fields: [integrationId], references: [id], onDelete: Restrict)
+
+  @@index([organisationId, status, expiresAt])
+  @@index([organisationId, orderId, createdAt])
+  @@index([integrationId, providerReference])
+}
+
+model SnippeWebhookEvent {
+  id             String            @id @default(uuid()) @db.Uuid
+  organisationId String            @db.Uuid
+  integrationId  String            @db.Uuid
+  eventId        String
+  eventType      String
+  payload        Json
+  status         String            @default("PENDING")
+  attempts       Int               @default(0)
+  lastError      String?
+  receivedAt     DateTime          @default(now())
+  processedAt    DateTime?
+  organisation   Organisation      @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  integration    IntegrationConfig @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+
+  @@unique([integrationId, eventId])
+  @@index([organisationId, status, receivedAt])
+}
+
+model OperationalException {
+  id                String       @id @default(uuid()) @db.Uuid
+  organisationId    String       @db.Uuid
+  workflow          String
+  severity          String       @default("MEDIUM")
+  resourceType      String
+  resourceId        String?
+  reason            String
+  status            String       @default("OPEN")
+  attempts          Int          @default(0)
+  assignedToId      String?      @db.Uuid
+  resolution        String?
+  resolvedAt        DateTime?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  organisation      Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+
+  @@index([organisationId, status, severity, createdAt])
+  @@index([organisationId, resourceType, resourceId])
+}
+
+model AiAgentExecution {
+  id                String       @id @default(uuid()) @db.Uuid
+  organisationId    String       @db.Uuid
+  contactId         String?      @db.Uuid
+  sourceMessageId   String?
+  status            String       @default("RUNNING")
+  provider          String?
+  model             String?
+  toolTrace         Json?
+  inputTokens       Int?
+  outputTokens      Int?
+  estimatedCostMinor BigInt?
+  durationMs        Int?
+  error             String?
+  createdAt         DateTime     @default(now())
+  completedAt       DateTime?
+  organisation      Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+
+  @@index([organisationId, createdAt, status])
+  @@index([organisationId, contactId, createdAt])
 }

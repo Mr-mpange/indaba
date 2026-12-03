@@ -13,9 +13,11 @@ export function Workspace({ page, children, action }: { page: PageKey; children:
   const account = useAccount();
   const mode = previewAction(role, page);
   const canView = account.user ? canOpenPageWithPermissions(page, account.permissions) : canPreviewPage(role, page);
-  const canAct = account.user ? canCreatePageWithPermissions(page, account.permissions) : mode !== 'view';
+  // A preview can show role-specific navigation and pages, but it never grants mutation capability.
+  const canAct = account.user ? canCreatePageWithPermissions(page, account.permissions) : false;
   const canUseGenericRequest = ['sourcing', 'suppliers', 'procurement', 'payments', 'warehouses', 'shipments', 'customers'].includes(page);
-  const headerAction = account.user ? (canAct ? action ?? (canUseGenericRequest ? <CreateRequestAction page={page} /> : null) : null) : (canAct ? action ?? (mode === 'create' ? <CreateRequestAction page={page} /> : null) : null);
+  const staffWarehouseView = role === 'Warehouse & Logistics Staff' && page === 'warehouses';
+  const headerAction = staffWarehouseView ? null : account.user ? (canAct ? action ?? (canUseGenericRequest ? <CreateRequestAction page={page} /> : null) : null) : (canAct ? action ?? (mode === 'create' ? <CreateRequestAction page={page} /> : null) : null);
   return <Shell page={page}><div className="page-heading"><div><div className="mb-2"><DemoLabel>Live backend data</DemoLabel></div><h1>{pages[page].title}</h1><p>{pages[page].description}</p></div><div className="page-actions">{canView && headerAction}</div></div>{canView ? children : <div className="empty-state"><h2>Not included in this role</h2><p>Your account does not have permission to open this workspace.</p></div>}</Shell>;
 }
 

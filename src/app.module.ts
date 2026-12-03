@@ -31,9 +31,11 @@ import { AiUsageService } from './common/ai/ai-usage.service';
 import { EntitlementService } from './common/subscriptions/entitlement.service';
 import { BackgroundQueueService } from './common/queue/background-queue.service';
 import { PlatformModule } from './modules/platform/platform.module';
+import { WhatsAppAutomationModule } from './modules/whatsapp-automation/whatsapp-automation.module';
+import { SnippePaymentsModule } from './modules/snippe/snippe-payments.module';
 
 @Global() @Module({
-  imports: [ConfigModule.forRoot({ isGlobal: true }), JwtModule.register({}), HealthModule, AuthModule, OrganisationModule, PlatformModule, SourcingModule, PaymentsModule, ReconciliationModule, DocumentsModule, AiAdminModule, OperationsModule, AccountingModule, SourcingIntelligenceModule, WarehousesModule, WorkersModule, SubscriptionsModule, IntegrationsModule, CopilotModule, ProcurementModule, ReportsModule, AdministrationModule, FinanceModule],
+  imports: [ConfigModule.forRoot({ isGlobal: true }), JwtModule.register({}), HealthModule, AuthModule, OrganisationModule, PlatformModule, SourcingModule, PaymentsModule, ReconciliationModule, DocumentsModule, AiAdminModule, OperationsModule, AccountingModule, SourcingIntelligenceModule, WarehousesModule, WorkersModule, SubscriptionsModule, IntegrationsModule, CopilotModule, ProcurementModule, ReportsModule, AdministrationModule, FinanceModule, SnippePaymentsModule, WhatsAppAutomationModule],
   providers: [PrismaService, AuditService, OutboxService, AiClientService, PrivateStorageService, SecretBoxService, AiUsageService, EntitlementService, BackgroundQueueService],
   exports: [PrismaService, AuditService, OutboxService, AiClientService, PrivateStorageService, SecretBoxService, AiUsageService, EntitlementService, BackgroundQueueService],
 })

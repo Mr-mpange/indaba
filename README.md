@@ -68,3 +68,9 @@ For a repeatable disposable database, set `TEST_DATABASE_URL` and apply the chec
 See `docs/integration-matrix.md`, `docs/security.md` and `docs/production-readiness.md` for scope, controls, and activation requirements.
 
 Receipt evaluation uses `npm run evaluate:receipts`. It reports `null` metrics until authorised receipt files and a configured OCR/VLM provider are supplied; it never fabricates accuracy.
+
+## WhatsApp trade automation
+
+The backend WhatsApp workflow and Meta configuration are documented in [`docs/trade-automation.md`](docs/trade-automation.md). It contains the Meta callback path, environment map, encrypted setup flow, AI negotiation rules, collection webhook contract, business outcome APIs, and the exact Docker start and verification commands. The supplied Meta phone number and application IDs are configuration defaults; live connection, LLM inference, and payments require owner-provided secrets and a verified test recipient.
+
+The complete OpenAPI contract is maintained in [`docs/openapi.json`](docs/openapi.json). Regenerate it with `npm run openapi:export`.

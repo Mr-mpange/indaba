@@ -14,6 +14,8 @@ export type TranslationResponse = { translation: string | null; processing_statu
 export type TranscriptionResponse = { text: string | null; processing_status: 'transcribed' | 'provider_unavailable' | 'manual_review_required'; provider?: string; model?: string; usage?: AiTokenUsage };
 export type ConversationIntelligence = { summary: string | null; commercial_terms: Record<string, unknown>; action_items: string[]; risks: string[]; processing_status: 'analyzed' | 'provider_unavailable' | 'manual_review_required'; provider?: string; model?: string; usage?: AiTokenUsage };
 export type EmbeddingResponse = { embeddings: number[][]; processing_status: 'embedded' | 'provider_unavailable'; provider?: string; model?: string; usage?: AiTokenUsage };
+export type AgentMessage = { role: 'system' | 'user' | 'assistant' | 'tool'; content?: string | null; tool_call_id?: string; tool_calls?: Array<{ id: string; type: 'function'; function: { name: string; arguments: string } }> };
+export type AgentTurnResponse = { processing_status: 'completed' | 'tool_calls' | 'provider_unavailable'; message?: AgentMessage; provider?: string; model?: string; usage?: AiTokenUsage; error?: string };
 export type AiRequestContext = { organisationId?: string; feature?: string };
 @Injectable()
 export class AiClientService {
@@ -74,6 +76,30 @@ export class AiClientService {
     const headers = await this.providerHeaders(token, aiContext);
     const controller = new AbortController(); const timeout = setTimeout(() => controller.abort(), 120_000);
     try { const response = await fetch(`${base}/v1/copilot`, { method: 'POST', signal: controller.signal, headers, body: JSON.stringify({ question, context }) }); if (!response.ok) throw new ServiceUnavailableException(`AI service returned ${response.status}`); return await response.json() as CopilotResponse; } catch (error) { if (error instanceof ServiceUnavailableException) throw error; const causeCode = (error as Error & { cause?: { code?: string } }).cause?.code; const detail = (error as Error).name === 'AbortError' ? 'request timed out' : `connection failed${causeCode ? ` (${causeCode})` : ''}`; throw new ServiceUnavailableException(`AI service ${detail}. Check AI_SERVICE_URL and ensure the Nest API can reach it.`); } finally { clearTimeout(timeout); }
+  }
+
+  async agentTurn(messages: AgentMessage[], tools: Array<Record<string, unknown>>, aiContext: AiRequestContext): Promise<AgentTurnResponse> {
+    const base = this.serviceBase(); const token = this.config.get<string>('AI_SERVICE_TOKEN');
+    const invoke = async (feature: string) => {
+      const controller = new AbortController(); const timeout = setTimeout(() => controller.abort(), 60_000);
+      try {
+        const headers = await this.providerHeaders(token, { ...aiContext, feature });
+        const response = await fetch(`${base}/v1/agent/turn`, { method: 'POST', signal: controller.signal, headers, body: JSON.stringify({ messages, tools }) });
+        if (!response.ok) throw new ServiceUnavailableException(`AI service returned ${response.status}`);
+        return await response.json() as AgentTurnResponse;
+      } finally { clearTimeout(timeout); }
+    };
+    try {
+      const primary = await invoke(aiContext.feature ?? 'whatsapp_agent');
+      if (primary.processing_status !== 'provider_unavailable') return primary;
+      const fallback = await invoke('whatsapp_agent_fallback').catch(() => null);
+      return fallback?.processing_status !== 'provider_unavailable' && fallback ? fallback : primary;
+    } catch (error) {
+      const fallback = await invoke('whatsapp_agent_fallback').catch(() => null);
+      if (fallback && fallback.processing_status !== 'provider_unavailable') return fallback;
+      if (error instanceof ServiceUnavailableException) throw error;
+      throw new ServiceUnavailableException((error as Error).name === 'AbortError' ? 'AI agent inference timed out' : 'AI agent inference is unavailable');
+    }
   }
 
   async *streamCopilot(question: string, context: unknown, aiContext?: AiRequestContext): AsyncGenerator<CopilotStreamEvent> {

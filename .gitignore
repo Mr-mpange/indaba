@@ -2,9 +2,11 @@ node_modules/
 .venv-ai/
 __pycache__/
 dist/
+# Local environment files and secrets
 .env
 .env.*
 !.env.example
+!.env.*.example
 coverage/
 *.log
 .DS_Store

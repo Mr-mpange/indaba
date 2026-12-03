@@ -9,6 +9,10 @@ const AccountContext = createContext<Account>({ user: null, profile: null, role:
 export function AccountProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<Omit<Account, 'refresh'>>({ user: null, profile: null, role: null, permissions: [], loading: true, error: '' });
   async function refresh() {
+    if (!mtcAuth.currentUserId()) {
+      setState({ user: null, profile: null, role: null, permissions: [], loading: false, error: '' });
+      return;
+    }
     try {
       const organisation = await mtcDataApi.organisation();
       const signedInUserId = mtcAuth.currentUserId();
@@ -36,11 +40,8 @@ export function useAccessRole() {
   if (!account.user) return preview;
   if (account.role && (roles as readonly string[]).includes(account.role)) return account.role as Role;
   const permissions = account.permissions;
-  if (permissions.includes('*') || permissions.includes('platform.users.manage')) return 'Business Administrator';
-  if (permissions.some(permission => permission.startsWith('payments.'))) return 'Finance Officer';
-  if (permissions.some(permission => permission.startsWith('procurement.'))) return 'Procurement Officer';
-  if (permissions.some(permission => permission.startsWith('logistics.'))) return 'Logistics Officer';
-  if (permissions.some(permission => permission.startsWith('warehouse.'))) return 'Warehouse Partner';
-  if (permissions.some(permission => permission.startsWith('suppliers.'))) return 'Supplier';
+  if (permissions.includes('*') || permissions.includes('platform.users.manage')) return 'Super Admin';
+  if (permissions.some(permission => permission.startsWith('warehouse.') || permission.startsWith('logistics.'))) return 'Warehouse & Logistics Staff';
+  if (permissions.some(permission => ['payments.', 'procurement.', 'sourcing.', 'crm.'].some(prefix => permission.startsWith(prefix)))) return 'Operator';
   return 'Customer';
 }

@@ -5,11 +5,21 @@ export type BackendSession = {
   organisationId: string;
 };
 
+export type ApiRecord = { id: string; reference?: string; status?: string; createdAt?: string; updatedAt?: string; [key: string]: unknown };
+export type RecordCollection<T extends ApiRecord = ApiRecord> = { items: T[]; total: number; page?: number; pageSize?: number };
+export type DealRecord = ApiRecord & { customerId?: string | null; status: string; requirements?: unknown; offers?: unknown; acceptedPriceMinor?: string; currency?: string | null; orderId?: string | null };
+export type OrderRecord = ApiRecord & { customerId: string; dealId: string; currency: string; totalMinor: string; status: string };
+export type TransactionRecord = ApiRecord & { amountMinor: string; currency: string; source: string; externalReference: string; status: string; occurredAt: string };
+export type DigitalPaymentRecord = ApiRecord & { orderId?: string; invoiceReference?: string; amountMinor: string; currency: string; status: 'AWAITING_PAYMENT' | 'PROCESSING' | 'CONFIRMED' | 'PARTIALLY_PAID' | 'FAILED' | 'EXPIRED' | 'REFUNDED'; provider?: string; checkoutUrl?: string };
+export type ShipmentTrackingRecord = ApiRecord & { trackingId: string; lastConfirmedAt?: string; lastConfirmedLocation?: string; milestones: Array<{ name: string; status: string; occurredAt?: string }> };
+export type OperationalExceptionRecord = ApiRecord & { severity: string; reason: string; resourceType: string; resourceId: string };
+
 type ApiOptions = RequestInit & { retry?: boolean };
 
-const API_BASE = (() => { const url = new URL(import.meta.env.VITE_MTC_API_URL || 'http://127.0.0.1:3000/api/v1'); if (url.hostname === 'localhost') url.hostname = '127.0.0.1'; return url.toString().replace(/\/$/, ''); })();
+const API_BASE = (() => { const url = new URL(import.meta.env["VITE_MTC_API_URL"] || 'http://127.0.0.1:3000/api/v1'); if (url.hostname === 'localhost') url.hostname = '127.0.0.1'; return url.toString().replace(/\/$/, ''); })();
 const ACCESS_KEY = 'mtc.accessToken';
 const REFRESH_KEY = 'mtc.refreshToken';
+let refreshInFlight: Promise<boolean> | null = null;
 
 function read(key: string) { return typeof window === 'undefined' ? null : window.localStorage.getItem(key); }
 function writeSession(session: BackendSession) {
@@ -26,12 +36,16 @@ export function clearBackendSession() {
 }
 
 async function refreshSession() {
-  const refreshToken = read(REFRESH_KEY);
-  if (!refreshToken) return false;
-  const response = await fetch(`${API_BASE}/auth/refresh`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken }) });
-  if (!response.ok) { clearBackendSession(); return false; }
-  writeSession(await response.json() as BackendSession);
-  return true;
+  if (refreshInFlight) return refreshInFlight;
+  refreshInFlight = (async () => {
+    const refreshToken = read(REFRESH_KEY);
+    if (!refreshToken) return false;
+    const response = await fetch(`${API_BASE}/auth/refresh`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken }) });
+    if (!response.ok) { clearBackendSession(); return false; }
+    writeSession(await response.json() as BackendSession);
+    return true;
+  })().finally(() => { refreshInFlight = null; });
+  return refreshInFlight;
 }
 
 export async function mtcApi<T>(path: string, options: ApiOptions = {}): Promise<T> {
@@ -68,7 +82,7 @@ export const mtcAuth = {
     } catch { return null; }
   },
   async login(email: string, password: string) {
-    const session = await mtcApi<BackendSession & { mfaRequired?: boolean }>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+    const session = await mtcApi<BackendSession & { mfaRequired?: boolean }>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }), retry: false });
     if (!session.mfaRequired) writeSession(session);
     return session;
   },
@@ -91,8 +105,8 @@ export const mtcDataApi = {
   sourcing: (query = '') => mtcApi<{ requests: any[]; total: number }>(`/sourcing-requests${query}`),
   createSourcing: (body: { title: string; description: string; quantity?: number; budgetMinor?: string; currency?: string }) => mtcApi<any>('/sourcing-requests', { method: 'POST', body: JSON.stringify(body) }),
   warehouses: (query = '') => mtcApi<{ warehouses: any[]; total: number }>(`/warehouses/search/available${query}`),
+  assignedWarehouses: () => mtcApi<{ warehouses: any[]; total: number }>('/warehouses/assigned'),
   shipments: (query = '') => mtcApi<{ shipments: any[]; total: number }>(`/shipments${query}`),
-  receipts: (query = '') => mtcApi<{ receipts: any[]; total: number }>(`/payment-receipts${query}`),
   payments: (query = '') => mtcApi<{ payments: any[]; total: number }>(`/supplier-payments${query}`),
   exchanges: (query = '') => mtcApi<{ requests: any[]; total: number }>(`/exchange-requests${query}`),
   suppliers: (query = '') => mtcApi<{ suppliers: any[]; total: number }>(`/suppliers${query}`),
@@ -104,9 +118,6 @@ export const mtcDataApi = {
   createSupplierPayment: (body: { amountMinor: string; currency: string; purpose: string; beneficiary: string }) => mtcApi<any>('/supplier-payments', { method: 'POST', body: JSON.stringify(body) }),
   createShipment: (body: { reference: string; origin: string; destination: string; cargo: string }) => mtcApi<any>('/shipments', { method: 'POST', body: JSON.stringify(body) }),
   notifications: (query = '') => mtcApi<{ notifications: any[]; total: number }>(`/notifications${query}`),
-  conversations: (query = '') => mtcApi<{ conversations: any[]; total: number }>(`/conversations${query}`),
-  conversationMessages: (id: string, query = '') => mtcApi<any>(`/conversations/${id}/messages/search${query}`),
-  sendMessage: (id: string, body: string) => mtcApi<any>(`/conversations/${id}/messages`, { method: 'POST', body: JSON.stringify({ body }) }),
   documents: (query = '') => mtcApi<{ documents: any[]; total: number }>(`/documents/search${query}`),
   analytics: (query = '') => mtcApi<any>(`/reports/analytics${query}`),
   members: (query = '') => mtcApi<{ members: any[]; total: number }>(`/admin/members${query}`),
@@ -119,6 +130,9 @@ export const mtcDataApi = {
   setMemberStatus: (id: string, status: 'ACTIVE' | 'SUSPENDED' | 'DISABLED') => mtcApi<any>(`/admin/members/${id}/status`, { method: 'POST', body: JSON.stringify({ status }) }),
   aiUsage: (query = '') => mtcApi<any>(`/ai/providers/usage${query}`),
   aiProviders: () => mtcApi<any[]>('/ai/providers'),
+  snippeStatus: () => mtcApi<{ id?: string; integrationType: string; status: string; enabled: boolean; hasApiKey: boolean; hasWebhookSecret: boolean; lastTestedAt?: string | null; lastError?: string | null }>('/integrations/snippe/status'),
+  configureSnippe: (input: { enabled: boolean }) => mtcApi<any>('/integrations/snippe/configure', { method: 'POST', body: JSON.stringify(input) }),
+  testSnippe: () => mtcApi<any>('/integrations/snippe/test', { method: 'POST' }),
   aiAssignments: () => mtcApi<any[]>('/ai/providers/features'),
   configureAiProvider: (body: { name: string; providerType: string; baseUrl: string; apiKey: string; model: string; capabilities: string }) => mtcApi<any[]>('/ai/providers', { method: 'POST', body: JSON.stringify(body) }),
   testAiInference: (id: string) => mtcApi<any>(`/ai/providers/${id}/inference-test`, { method: 'POST' }),
@@ -129,14 +143,37 @@ export const mtcDataApi = {
   createSupport: (subject: string, description: string) => mtcApi<any>('/admin/support', { method: 'POST', body: JSON.stringify({ subject, description }) }),
   quotations: (requestId: string) => mtcApi<any>(`/sourcing-requests/${requestId}/quotations`),
   compareQuotations: (requestId: string) => mtcApi<any>(`/sourcing-requests/${requestId}/quotations/compare`),
-  copilot: (question: string) => mtcApi<{ answer?: string | null; response?: string; error?: string; processingStatus?: string }>('/ai/copilot/ask', { method: 'POST', body: JSON.stringify({ question }) }),
-  uploadReceipt: (file: File) => { const body = new FormData(); body.append('file', file); return mtcApi<any>('/payment-receipts/upload', { method: 'POST', body }); },
   uploadDocument: (file: File, classification = 'OTHER') => { const body = new FormData(); body.append('file', file); body.append('classification', classification); return mtcApi<any>('/documents/upload', { method: 'POST', body }); },
-  reviewReceipt: (id: string, decision: 'approve' | 'reject', note: string) => mtcApi<any>(`/payment-receipts/${id}/review`, { method: 'POST', body: JSON.stringify({ decision, note }) }),
   createExchange: (body: { fromCurrency: string; toCurrency: string; sourceAmountMinor: string; indicativeRate: string; feeMinor: string; quoteExpiresAt: string; idempotencyKey?: string }) => mtcApi<any>('/exchange-requests', { method: 'POST', body: JSON.stringify(body) }),
   createWarehouseEnquiry: (body: { city?: string; country?: string; requestedSqm: string; startAt: string; endAt: string; currency: string; requirements?: string }) => mtcApi<any>('/warehouses/enquiries', { method: 'POST', body: JSON.stringify(body) }),
   warehouseEnquiries: () => mtcApi<any>('/warehouses/enquiries'),
   warehouseRecommendations: (id: string) => mtcApi<any>(`/warehouses/enquiries/${id}/recommendations`),
   assignWarehouseEnquiry: (id: string, warehouseId: string) => mtcApi<any>(`/warehouses/enquiries/${id}/assign`, { method: 'POST', body: JSON.stringify({ warehouseId }) }),
   transitionWarehouseBooking: (id: string, status: 'APPROVED' | 'REJECTED') => mtcApi<any>(`/warehouse-bookings/${id}/status`, { method: 'POST', body: JSON.stringify({ status }) }),
+};
+
+/** Typed contracts for business modules that are being connected to the revised NestJS API. */
+export const tradeApi = {
+  // These paths and response envelopes follow the generated NestJS OpenAPI
+  // contract. The trade automation records currently live under /whatsapp.
+  deals: (query = '') => mtcApi<RecordCollection<DealRecord>>(`/whatsapp/deals${query}`),
+  orders: (query = '') => mtcApi<RecordCollection<OrderRecord>>(`/whatsapp/orders${query}`),
+  transactions: async (query = '') => {
+    const result = await mtcApi<{ transactions: TransactionRecord[]; total: number; page: number; pageSize: number }>(`/reconciliation/transactions${query}`);
+    return { ...result, items: result.transactions };
+  },
+  payouts: async (query = '') => {
+    const result = await mtcApi<{ requests: ApiRecord[]; total: number; page: number; pageSize: number }>(`/supplier-payments${query}`);
+    return { ...result, items: result.requests };
+  },
+  exceptions: (query = '') => mtcApi<RecordCollection<OperationalExceptionRecord>>(`/whatsapp/exceptions${query}`),
+  aiActivity: (query = '') => mtcApi<RecordCollection>(`/whatsapp/activity${query}`),
+  trackShipment: (trackingId: string) => mtcApi<ShipmentTrackingRecord>(`/shipments/track/${encodeURIComponent(trackingId)}`),
+  payments: (query = '') => mtcApi<RecordCollection<DigitalPaymentRecord>>(`/payments${query}`),
+  snippeInvoices: () => mtcApi<Array<{ id: string; reference: string; orderId: string | null; orderReference: string | null; currency: string; totalMinor: string; paidMinor: string; outstandingMinor: string; status: string; customer?: { name: string; phone?: string | null; email?: string | null } }>>('/payments/snippe/invoices'),
+  initiateMobileMoney: (input: { invoiceId: string; phoneNumber: string; authorized: true; idempotencyKey: string }) => mtcApi<any>('/payments/snippe/mobile-money', { method: 'POST', body: JSON.stringify(input) }),
+  createSnippeCheckout: (input: { invoiceId: string; authorized: true }) => mtcApi<any>('/payments/snippe/checkout', { method: 'POST', body: JSON.stringify(input) }),
+  snippePaymentStatus: (id: string) => mtcApi<any>(`/payments/snippe/status/${encodeURIComponent(id)}`),
+  paymentMethods: () => mtcApi<{ provider: 'SNIPPE'; enabled: boolean; status: string; currency: 'TZS'; methods: string[]; checkout: boolean; reason: string | null }>('/payments/snippe/availability'),
+  resolveException: (id: string, resolution: string) => mtcApi<OperationalExceptionRecord>(`/whatsapp/exceptions/${encodeURIComponent(id)}/resolve`, { method: 'POST', body: JSON.stringify({ resolution }) }),
 };

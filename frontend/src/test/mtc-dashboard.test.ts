@@ -4,35 +4,26 @@ import { roleDashboards } from '@/lib/mtc-dashboard';
 import { useTradeStore } from '@/lib/mtc-store';
 import { pagesForPermissions } from '@/lib/mtc-actions';
 
-describe('Role dashboard switching', () => {
-  it.each(roles.filter(role => role !== 'Super Administrator'))('selects a distinct dashboard for %s', role => {
+describe('role preview model', () => {
+  it('contains exactly the four approved user roles', () => {
+    expect(roles).toEqual(['Super Admin', 'Operator', 'Warehouse & Logistics Staff', 'Customer']);
+    expect(new Set(Object.values(roleDashboards).map(profile => profile.title)).size).toBe(4);
+  });
+  it.each(roles)('switches dashboard state to %s', role => {
     useTradeStore.getState().setRole(role);
-    const selected = useTradeStore.getState().role;
-    if (selected === 'Super Administrator') throw new Error('Role did not switch');
-    expect(selected).toBe(role);
-    expect(roleDashboards[selected]).toBe(roleDashboards[role]);
-    expect(new Set(Object.values(roleDashboards).map(p => p.title)).size).toBe(8);
+    expect(useTradeStore.getState().role).toBe(role);
+    expect(roleDashboards[role]).toBeDefined();
   });
-  it.each(roles.filter(role => role !== 'Super Administrator'))('keeps %s dashboard destinations within its preview', role => {
-    const profile = roleDashboards[role];
-    for (const page of [...profile.actions, profile.page, ...profile.metrics.map(m => m.page)]) {
-      expect(canPreviewPage(role, page)).toBe(true);
-    }
+  it('does not embed role-specific business records in browser dashboard data', () => {
+    for (const profile of Object.values(roleDashboards)) expect(Object.keys(profile)).toEqual(['title', 'description']);
   });
-  it('keeps customer activity scoped to Amani Trading', () => {
-    expect(roleDashboards.Customer.records.map(r => r.id)).toEqual(['MTC-2026-0842']);
-    expect(roleDashboards.Customer.shipments.map(r => r.id)).toEqual(['SHP-2026-0128']);
+  it('keeps specialist access within each role preview', () => {
+    expect(canPreviewPage('Warehouse & Logistics Staff', 'warehouses')).toBe(true);
+    expect(canPreviewPage('Warehouse & Logistics Staff', 'payments')).toBe(false);
+    expect(canPreviewPage('Customer', 'deals')).toBe(true);
+    expect(canPreviewPage('Customer', 'users')).toBe(false);
   });
-  it('shows finance activity instead of sourcing and logistics', () => {
-    expect(roleDashboards['Finance Officer'].records.map(r => r.id)).toEqual(['MTC-2026-0842', 'MTC-2026-0840', 'MTC-2026-0838']);
-    expect(roleDashboards['Finance Officer'].shipments).toEqual([]);
-  });
-  it('scopes supplier opportunities and warehouse cargo to their sample organisations', () => {
-    expect(roleDashboards.Supplier.records.map(r => r.id)).toEqual(['SRC-0048']);
-    expect(roleDashboards['Warehouse Partner'].records.map(r => r.id)).toEqual(['SHP-2026-0128']);
-  });
-  it('handles organisation-defined roles without crashing and exposes only granted workspaces', () => {
-    expect(canPreviewPage('Warehouse reviewer' as typeof roles[number], 'payments')).toBe(false);
+  it('keeps permission-filtered navigation separate from previews', () => {
     expect(pagesForPermissions(['warehouse.view', 'warehouse.enquire'])).toContain('warehouses');
     expect(pagesForPermissions(['warehouse.view', 'warehouse.enquire'])).not.toContain('payments');
   });
